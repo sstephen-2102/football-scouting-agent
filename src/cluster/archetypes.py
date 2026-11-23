@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from sklearn.cluster import KMeans
 
 from src.common.config import CLUSTER_FEATURE_COLUMNS, RANDOM_STATE
-from src.common.exceptions import not_built
+from src.common.exceptions import InvalidParameterError, not_built
 
 
 def cluster_feature_columns() -> tuple[str, ...]:
@@ -20,14 +21,29 @@ def cluster_feature_matrix(train: pd.DataFrame) -> pd.DataFrame:
     """Train-only numeric matrix. Drops forbidden value columns."""
     not_built("member_a", "cluster_feature_matrix")
 
-
 def fit_kmeans(
     features: pd.DataFrame,
     k: int,
     random_state: int = RANDOM_STATE,
 ) -> Any:
-    """k-means++ fit on `features`. Return the sklearn estimator."""
-    not_built("member_a", "fit_kmeans")
+    """Fit k-means to prepared numeric inputs."""
+    if (
+        isinstance(k, bool)
+        or not isinstance(k, int)
+        or not 1 <= k <= len(features)
+    ):
+        raise InvalidParameterError(
+            "k must be an integer between 1 and the number of rows."
+        )
+
+    model = KMeans(
+        n_clusters=k,
+        init="k-means++",
+        n_init=10,
+        random_state=random_state,
+    )
+    model.fit(features)
+    return model
 
 
 def fit_gmm(
