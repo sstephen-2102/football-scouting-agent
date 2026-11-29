@@ -11,6 +11,8 @@ from src.modeling.value import (
     evaluate_on_split,
     fit_gradient_boosting_value,
     fit_ridge_value,
+    freeze_undervalued_threshold,
+    label_undervalued,
     persistence_baseline,
     predict_player_scores,
     ridge_feature_columns,
@@ -145,3 +147,31 @@ def test_boosting_returns_model_with_best_params_from_the_grid() -> None:
     assert model.best_params_["max_depth"] in SMALL_GRID["max_depth"]
     assert model.best_params_["learning_rate"] == 0.1
     assert model.predict(val[ridge_feature_columns()]).shape == (len(val),)
+
+def _label_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "split": "val",
+            "pred": [10.0, 10.0, 10.0, 0.0, 5.0],
+            "actual": [12.0, 11.0, 6.0, 3.0, 6.5],
+        },
+        index=[7, 8, 9, 10, 11],
+    )
+
+
+def test_threshold_is_one_plus_uplift() -> None:
+    assert freeze_undervalued_threshold(_label_frame(), "pred", "actual") == pytest.approx(1.2)
+
+
+def test_threshold_rejects_non_val_rows() -> None:
+    frame = _label_frame()
+    frame.loc[7, "split"] = "test"
+    with pytest.raises(InvalidParameterError):
+        freeze_undervalued_threshold(frame, "pred", "actual")
+
+
+def test_label_follows_the_frozen_rule() -> None:
+    labels = label_undervalued(_label_frame(), "pred", "actual", 1.2)
+    # ratio 1.2 -> 1 (on the line), 1.1 -> 0, 0.6 -> 0, zero prediction -> 0, 1.3 -> 1
+    assert labels.tolist() == [1, 0, 0, 0, 1]
+    assert list(labels.index) == [7, 8, 9, 10, 11]

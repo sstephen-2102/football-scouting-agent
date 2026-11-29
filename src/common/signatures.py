@@ -44,8 +44,6 @@ from src.modeling.sequence import (
 from src.modeling.value import (
     compare_value_models,
     fit_undervalued_classifier,
-    freeze_undervalued_threshold,
-    label_undervalued,
 )
 from src.optimize.squad import export_squad
 from src.policy.bid import export_policy
@@ -70,8 +68,6 @@ STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
     (map_forecast_to_budget, "member_a", ("forecast",)),
     (export_forecast, "member_a", ()),
     (classification_metrics, "member_b", ("y_true", "y_score")),
-    (freeze_undervalued_threshold, "member_b", ("val", "predicted_value_eur", "actual_value_eur")),
-    (label_undervalued, "member_b", ("frame", "predicted_value_eur", "actual_value_eur", "threshold")),
     (fit_undervalued_classifier, "member_b", ("train", "feature_columns")),
     (compare_value_models, "member_b", ("results",)),
     (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),

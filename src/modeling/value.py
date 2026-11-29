@@ -130,7 +130,13 @@ def freeze_undervalued_threshold(
     uplift: float = TARGET_VALUE_UPLIFT,
 ) -> float:
     """Validation-only residual rule: actual ≥ (1 + uplift) × predicted. Never retune on test."""
-    not_built("member_b", "freeze_undervalued_threshold")
+    if uplift < 0:
+        raise InvalidParameterError("The uplift cannot be negative.")
+    if "split" in val.columns and not (val["split"] == "val").all():
+        raise InvalidParameterError("Freeze the threshold on split == 'val' rows only.")
+    if not (val[predicted_value_eur] > 0).any():
+        raise InvalidParameterError("No validation rows with a positive prediction.")
+    return 1.0 + uplift
 
 
 def label_undervalued(
@@ -140,7 +146,10 @@ def label_undervalued(
     threshold: float,
 ) -> pd.Series:
     """Binary series aligned to `frame.index` using the frozen threshold."""
-    not_built("member_b", "label_undervalued")
+    predicted = frame[predicted_value_eur]
+    actual = frame[actual_value_eur]
+    flag = (predicted > 0) & (actual >= threshold * predicted)
+    return flag.astype(int)
 
 
 def fit_undervalued_classifier(
