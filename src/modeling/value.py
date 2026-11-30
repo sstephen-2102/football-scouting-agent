@@ -8,15 +8,19 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import (
+    HistGradientBoostingClassifier,
+    HistGradientBoostingRegressor,
+)
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import RidgeCV
+from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.common.config import OUTPUTS, RANDOM_STATE, TARGET_VALUE_UPLIFT
 from src.common.exceptions import InvalidParameterError, not_built
-from src.modeling.metrics import regression_metrics
+from src.modeling.metrics import classification_metrics, regression_metrics
 
 POSITIONS = ["Attack", "Defender", "Goalkeeper", "Midfield", "Missing"]
 NUMERIC_FEATURES = [
@@ -36,6 +40,7 @@ DEFAULT_BOOSTING_GRID = {
     "learning_rate": [0.05, 0.1],
     "max_iter": [100, 200],
 }
+DEFAULT_CLASSIFIER_GRID = DEFAULT_BOOSTING_GRID
 def add_position_dummies(player_seasons: pd.DataFrame) -> pd.DataFrame:
     """Return a copy with one 0/1 column per position, always the same five."""
     out = player_seasons.copy()
@@ -152,14 +157,106 @@ def label_undervalued(
     return flag.astype(int)
 
 
+def out_of_fold_value_predictions(
+    train: pd.DataFrame,
+    feature_columns: list[str],
+    params: dict,
+    n_splits: int = 5,
+    target_column: str = "log_next_value",
+    random_state: int = RANDOM_STATE,
+) -> pd.Series:
+    """R1's euro prediction for every train row, from a model that never saw that player."""
+    if target_column in feature_columns:
+        raise InvalidParameterError("The target column cannot be a feature.")
+    if not (train["split"] == "train").all():
+        raise InvalidParameterError("Out-of-fold predictions are for train rows only.")
+
+    predicted = pd.Series(np.nan, index=train.index, dtype=float)
+    folds = GroupKFold(n_splits=n_splits)
+    for fit_rows, held_rows in folds.split(train, groups=train["player_id"]):
+        model = HistGradientBoostingRegressor(
+            **params, random_state=random_state, early_stopping=False
+        )
+        model.fit(train.iloc[fit_rows][feature_columns], train.iloc[fit_rows][target_column])
+        log_prediction = model.predict(train.iloc[held_rows][feature_columns])
+        predicted.iloc[held_rows] = np.clip(np.expm1(log_prediction), 0, None)
+    return predicted
+
+
+def add_undervalued_labels(
+    train: pd.DataFrame,
+    feature_columns: list[str],
+    r1_params: dict,
+    threshold: float,
+    label_column: str = "undervalued",
+    n_splits: int = 5,
+) -> pd.DataFrame:
+    """Copy of train with a 0/1 label built from out-of-fold R1 predictions."""
+    labelled = train.copy()
+    labelled["oof_pred_value"] = out_of_fold_value_predictions(
+        train, feature_columns, r1_params, n_splits=n_splits
+    )
+    labelled[label_column] = label_undervalued(
+        labelled, "oof_pred_value", "next_value_eur", threshold
+    )
+    return labelled
+
+
+def add_labels_from_model(
+    frame: pd.DataFrame,
+    model: Any,
+    feature_columns: list[str],
+    threshold: float,
+    label_column: str = "undervalued",
+) -> pd.DataFrame:
+    """Copy of frame with a 0/1 label from a fitted R1 model (for val and test rows)."""
+    labelled = frame.copy()
+    log_prediction = model.predict(labelled[feature_columns])
+    labelled["r1_pred_value"] = np.clip(np.expm1(log_prediction), 0, None)
+    labelled[label_column] = label_undervalued(
+        labelled, "r1_pred_value", "next_value_eur", threshold
+    )
+    return labelled
+
+
 def fit_undervalued_classifier(
     train: pd.DataFrame,
     feature_columns: list[str],
     label_column: str = "undervalued",
     random_state: int = RANDOM_STATE,
+    param_grid: dict | None = None,
+    val: pd.DataFrame | None = None,
 ) -> Any:
-    """C1: classifier on R1 residuals / features. Return predict_proba-capable estimator."""
-    not_built("member_b", "fit_undervalued_classifier")
+    """C1: boosted classifier for P(undervalued). Grid on val by PR AUC, never on test."""
+    # Piece 1: guards
+    if label_column in feature_columns:
+        raise InvalidParameterError("The label cannot be one of the features.")
+    if not (train["split"] == "train").all():
+        raise InvalidParameterError("C1 must be fit on train rows only.")
+    if val is None or not (val["split"] == "val").all():
+        raise InvalidParameterError("C1 needs validation rows (split == 'val') to choose its settings.")
+    if label_column not in train.columns or label_column not in val.columns:
+        raise InvalidParameterError("Train and validation rows both need the label column.")
+
+    # Piece 2: try every combination, keep the best PR AUC on validation
+    grid = param_grid or DEFAULT_CLASSIFIER_GRID
+    names = list(grid)
+    best_key, best_model, best_params = None, None, None
+    for values in product(*grid.values()):
+        params = dict(zip(names, values))
+        model = HistGradientBoostingClassifier(
+            **params, random_state=random_state, early_stopping=False
+        )
+        model.fit(train[feature_columns], train[label_column])
+        probability = model.predict_proba(val[feature_columns])[:, 1]
+        result = classification_metrics(val[label_column], probability)
+        key = (-result["pr_auc"], result["brier"])
+        if best_key is None or key < best_key:
+            best_key, best_model, best_params = key, model, params
+
+    # Piece 3: stash the winning settings on the model and return it
+    best_model.best_params_ = best_params
+    return best_model
 
 
 def compare_value_models(results: dict[str, dict]) -> pd.DataFrame:

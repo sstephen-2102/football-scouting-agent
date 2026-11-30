@@ -34,7 +34,6 @@ from src.modeling.importance import (
     permutation_importance_table,
     select_scorecard_features,
 )
-from src.modeling.metrics import classification_metrics
 from src.modeling.sequence import (
     compare_sequence_to_tabular,
     fit_conv1d_value,
@@ -43,7 +42,6 @@ from src.modeling.sequence import (
 )
 from src.modeling.value import (
     compare_value_models,
-    fit_undervalued_classifier,
 )
 from src.optimize.squad import export_squad
 from src.policy.bid import export_policy
@@ -67,8 +65,6 @@ STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
     (evaluate_forecast, "member_a", ("y_true", "y_pred")),
     (map_forecast_to_budget, "member_a", ("forecast",)),
     (export_forecast, "member_a", ()),
-    (classification_metrics, "member_b", ("y_true", "y_score")),
-    (fit_undervalued_classifier, "member_b", ("train", "feature_columns")),
     (compare_value_models, "member_b", ("results",)),
     (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
     (fit_lstm_value, "member_b", ("x_train", "y_train")),

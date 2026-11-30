@@ -7,12 +7,16 @@ import pytest
 from src.common.exceptions import InvalidParameterError
 from src.modeling.value import (
     POSITIONS,
+    add_labels_from_model,
     add_position_dummies,
+    add_undervalued_labels,
     evaluate_on_split,
     fit_gradient_boosting_value,
     fit_ridge_value,
+    fit_undervalued_classifier,
     freeze_undervalued_threshold,
     label_undervalued,
+    out_of_fold_value_predictions,
     persistence_baseline,
     predict_player_scores,
     ridge_feature_columns,
@@ -175,3 +179,88 @@ def test_label_follows_the_frozen_rule() -> None:
     # ratio 1.2 -> 1 (on the line), 1.1 -> 0, 0.6 -> 0, zero prediction -> 0, 1.3 -> 1
     assert labels.tolist() == [1, 0, 0, 0, 1]
     assert list(labels.index) == [7, 8, 9, 10, 11]
+
+
+def _toy_train_with_players() -> pd.DataFrame:
+    train = add_position_dummies(_toy_table(60))
+    train["player_id"] = np.arange(60) % 12
+    train["next_value_eur"] = np.expm1(train["log_next_value"])
+    return train
+
+
+OOF_PARAMS = {"max_depth": 2, "learning_rate": 0.1, "max_iter": 20}
+
+
+def test_out_of_fold_predictions_cover_every_train_row() -> None:
+    train = _toy_train_with_players()
+    predicted = out_of_fold_value_predictions(train, ridge_feature_columns(), OOF_PARAMS)
+    assert predicted.index.equals(train.index)
+    assert predicted.notna().all()
+    assert (predicted >= 0).all()
+
+
+def test_out_of_fold_rejects_non_train_rows() -> None:
+    train = _toy_train_with_players()
+    train.loc[train.index[0], "split"] = "val"
+    with pytest.raises(InvalidParameterError):
+        out_of_fold_value_predictions(train, ridge_feature_columns(), OOF_PARAMS)
+
+
+def test_add_undervalued_labels_adds_a_binary_column() -> None:
+    train = _toy_train_with_players()
+    labelled = add_undervalued_labels(train, ridge_feature_columns(), OOF_PARAMS, 1.2)
+    assert set(labelled["undervalued"].unique()) <= {0, 1}
+    assert "undervalued" not in train.columns
+    assert len(labelled) == len(train)
+
+
+def _toy_label_frames() -> tuple[pd.DataFrame, pd.DataFrame]:
+    rng = np.random.default_rng(1)
+    train, val = _toy_split_frames()
+    train["undervalued"] = rng.integers(0, 2, len(train))
+    val["undervalued"] = rng.integers(0, 2, len(val))
+    return train, val
+
+
+CLASSIFIER_GRID = {"max_depth": [2, 3], "learning_rate": [0.1], "max_iter": [20]}
+
+
+def test_classifier_rejects_label_in_features() -> None:
+    train, val = _toy_label_frames()
+    with pytest.raises(InvalidParameterError):
+        fit_undervalued_classifier(
+            train, ridge_feature_columns() + ["undervalued"], param_grid=CLASSIFIER_GRID, val=val
+        )
+
+
+def test_classifier_rejects_non_train_rows_and_missing_validation() -> None:
+    train, val = _toy_label_frames()
+    with pytest.raises(InvalidParameterError):
+        fit_undervalued_classifier(train, ridge_feature_columns(), param_grid=CLASSIFIER_GRID)
+    train.loc[train.index[0], "split"] = "test"
+    with pytest.raises(InvalidParameterError):
+        fit_undervalued_classifier(
+            train, ridge_feature_columns(), param_grid=CLASSIFIER_GRID, val=val
+        )
+
+
+def test_classifier_returns_probabilities_and_best_params() -> None:
+    train, val = _toy_label_frames()
+    model = fit_undervalued_classifier(
+        train, ridge_feature_columns(), param_grid=CLASSIFIER_GRID, val=val
+    )
+    assert model.best_params_["max_depth"] in CLASSIFIER_GRID["max_depth"]
+    probability = model.predict_proba(val[ridge_feature_columns()])[:, 1]
+    assert probability.shape == (len(val),)
+    assert ((probability >= 0) & (probability <= 1)).all()
+
+
+def test_add_labels_from_model_uses_the_frozen_rule() -> None:
+    class _Fixed:
+        def predict(self, frame: pd.DataFrame) -> np.ndarray:
+            return np.log1p(np.full(len(frame), 10.0))
+
+    frame = pd.DataFrame({"next_value_eur": [13.0, 11.0, 6.0], "x": [0, 0, 0]})
+    labelled = add_labels_from_model(frame, _Fixed(), ["x"], 1.2)
+    assert labelled["undervalued"].tolist() == [1, 0, 0]
+    assert "undervalued" not in frame.columns
