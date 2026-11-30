@@ -1,0 +1,48 @@
+{
+  "budget_eur": 82194045.49667354,
+  "unstable": true,
+  "B_source": "user_input",
+  "mape": 10.518509932048984,
+  "method": "scaled_fees",
+  "selected_model": "holt_winters",
+  "selection_window": "2023/24 validation only",
+  "evaluation_train_end": "2023-06-25",
+  "production_train_end": "2026-07-05",
+  "validation_end": "2024-06-30",
+  "test_end": "2025-06-29",
+  "scale_eur_per_goal": 680851.0638297872,
+  "reference_budget_eur": 80000000.0,
+  "scaling_note": "Illustrative EUR 80m anchored to the last training-year median weekly goals; not a real transfer cap.",
+  "budget_note": "Member C uses user-supplied budget by default; this mapping is an independent educational experiment.",
+  "residual_variance_dominates": false,
+  "selected_fit_converged": true,
+  "snapshot_date": "2026-07-06",
+  "raw_sha256": {
+    "appearances.csv": "c4ba5327f9005e4a9914c0f78c3b07132ef2cf1a4babda379bbf54ffd207ebec",
+    "games.csv": "c24da068cc7444e1e345c274d8d2320226cafc02186a17de2cf766eccb8ae79b"
+  },
+  "model_comparison": [
+    {
+      "model": "holt_winters",
+      "val_mape": 8.45568041608059,
+      "val_mae": 36.59812285594447,
+      "val_rmse": 50.74693418974077,
+      "val_n": 53,
+      "test_mape": 10.518509932048984,
+      "test_mae": 34.26077502189374,
+      "test_rmse": 49.92034005320585,
+      "test_n": 52
+    },
+    {
+      "model": "arima",
+      "val_mape": 22.789972019896975,
+      "val_mae": 53.8807195140786,
+      "val_rmse": 61.05072769420219,
+      "val_n": 53,
+      "test_mape": 26.764487209772582,
+      "test_mae": 55.85207419143326,
+      "test_rmse": 63.563543753884936,
+      "test_n": 52
+    }
+  ]
+}

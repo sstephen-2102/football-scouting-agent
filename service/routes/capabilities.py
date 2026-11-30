@@ -1,23 +1,64 @@
 """Domain routes. They load pipeline artifacts; they never fit models."""
 
-from fastapi import APIRouter
+import json
+
+import pandas as pd
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 
 from service.deps import require_artifact
 from service.schemas import AllocateRequest, BidRequest, BidResponse, XiSearchRequest
+from src.artifacts import artifact_path
 
 router = APIRouter(prefix="/v1")
 
 
 @router.get("/archetypes")
-def archetypes() -> dict[str, str]:
+def archetypes() -> dict:
     require_artifact("archetypes")
-    return {"status": "ok", "detail": "Archetype labels are available on disk."}
+    root = artifact_path("archetypes").parent
+    try:
+        manifest = json.loads(
+            (root / "clustering_manifest.json").read_text(encoding="utf-8")
+        )
+        profiles = pd.read_csv(root / "archetype_profiles.csv")
+        labels = pd.read_parquet(artifact_path("archetypes"))
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Incomplete clustering export; rerun python -m src.pipeline cluster.",
+        ) from error
+    return {
+        "status": "ok",
+        "manifest": manifest,
+        "profiles": json.loads(profiles.to_json(orient="records")),
+        "n_player_seasons": len(labels),
+        "preview_limit": 100,
+        "players": json.loads(labels.head(100).to_json(orient="records")),
+        "figure_url": "/v1/archetypes/figure",
+    }
 
 
 @router.get("/forecast")
-def forecast() -> dict[str, str]:
+def forecast() -> dict:
     require_artifact("forecast")
-    return {"status": "ok", "detail": "Forecast budget artifact is available on disk."}
+    try:
+        budget = json.loads(artifact_path("forecast").read_text(encoding="utf-8"))
+        comparison = pd.read_csv(
+            artifact_path("forecast").parent / "model_comparison.csv"
+        )
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Incomplete forecast export; rerun python -m src.pipeline forecast.",
+        ) from error
+    return {
+        "status": "ok",
+        **budget,
+        "comparison": json.loads(comparison.to_json(orient="records")),
+        "figure_url": "/v1/forecast/figure",
+        "comparison_figure_url": "/v1/forecast/comparison-figure",
+    }
 
 
 @router.get("/scores/{player_id}")
@@ -53,3 +94,28 @@ def decide_bid(body: BidRequest) -> BidResponse:
         player_id=body.player_id,
         rationale="Policy artifact is present; decision wiring lands with Member C.",
     )
+
+
+@router.get("/archetypes/figure", include_in_schema=False)
+def archetype_figure() -> FileResponse:
+    return _member_a_figure("archetypes", "archetype_profiles.png")
+
+
+@router.get("/forecast/figure", include_in_schema=False)
+def forecast_figure() -> FileResponse:
+    return _member_a_figure("forecast", "stl_decompose.png")
+
+
+@router.get("/forecast/comparison-figure", include_in_schema=False)
+def forecast_comparison_figure() -> FileResponse:
+    return _member_a_figure("forecast", "forecast_comparison.png")
+
+
+def _member_a_figure(artifact: str, filename: str) -> FileResponse:
+    require_artifact(artifact)
+    path = artifact_path(artifact).parent.parent / "figures" / filename
+    if not path.is_file():
+        raise HTTPException(
+            status_code=503, detail="The figure has not been exported yet."
+        )
+    return FileResponse(path, media_type="image/png")

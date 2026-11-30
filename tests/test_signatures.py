@@ -9,7 +9,7 @@ import pytest
 from src.agent.peas import ten_environment_dimensions
 from src.cluster.archetypes import cluster_feature_columns
 from src.common.exceptions import NotBuiltError
-from src.common.signatures import STUBS
+from src.common.signatures import IMPLEMENTED, STUBS
 from src.data.leakage import forbidden_feature_columns
 from src.data.seasons import season_end_date
 from src.data.tables import required_tables
@@ -49,9 +49,9 @@ def test_stub_signature_and_not_built(function, owner, required) -> None:
 
 
 def test_registry_covers_unique_callables() -> None:
-    names = [function.__name__ for function, _, _ in STUBS]
+    names = [function.__name__ for function, _, _ in STUBS + IMPLEMENTED]
     assert len(names) == len(set(names))
-    assert len(STUBS) >= 50
+    assert len(STUBS) + len(IMPLEMENTED) >= 50
     assert "load_table" not in names
     assert "build_player_season_table" not in names
 
@@ -67,3 +67,8 @@ def test_implemented_contracts() -> None:
     dimensions = ten_environment_dimensions()
     assert len(dimensions) == 10
     assert dimensions["observability"].startswith("partially")
+
+
+@pytest.mark.parametrize("function, owner, required", IMPLEMENTED)
+def test_implemented_signatures_are_preserved(function, owner, required):
+    assert all(name in inspect.signature(function).parameters for name in required)
