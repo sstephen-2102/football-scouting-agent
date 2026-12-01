@@ -1,0 +1,113 @@
+{
+  "k": 9,
+  "rule": "max_silhouette",
+  "primary_algorithm": "kmeans",
+  "random_state": 42,
+  "snapshot_date": "2026-07-06",
+  "feature_columns": [
+    "minutes",
+    "goals_per90",
+    "assists_per90",
+    "yellow_per90",
+    "red_per90",
+    "age",
+    "height_in_cm"
+  ],
+  "train_rows": 9858,
+  "training_seasons": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "counts_by_split": {
+    "train": 9858,
+    "descriptive": 2054,
+    "test": 1943,
+    "val": 1806
+  },
+  "silhouette_table": [
+    {
+      "k": 4,
+      "silhouette": 0.15309511453826002,
+      "davies_bouldin": 1.6913910396406246,
+      "bic": 51774.270634987246
+    },
+    {
+      "k": 5,
+      "silhouette": 0.1554640350491728,
+      "davies_bouldin": 1.636968042764341,
+      "bic": 11306.863978518264
+    },
+    {
+      "k": 6,
+      "silhouette": 0.1440250855610402,
+      "davies_bouldin": 1.5717506076993264,
+      "bic": 8982.166482033535
+    },
+    {
+      "k": 7,
+      "silhouette": 0.1490314869252414,
+      "davies_bouldin": 1.5288893270158757,
+      "bic": -3322.680427111573
+    },
+    {
+      "k": 8,
+      "silhouette": 0.15457321175416933,
+      "davies_bouldin": 1.4649453636685408,
+      "bic": 7958.05406802797
+    },
+    {
+      "k": 9,
+      "silhouette": 0.15751290065759874,
+      "davies_bouldin": 1.4320488922465946,
+      "bic": -4832.449055222312
+    },
+    {
+      "k": 10,
+      "silhouette": 0.15109745506403777,
+      "davies_bouldin": 1.4422255188493687,
+      "bic": -4834.130342420833
+    },
+    {
+      "k": 11,
+      "silhouette": 0.14086653326161183,
+      "davies_bouldin": 1.445605179488419,
+      "bic": -19510.623331797848
+    },
+    {
+      "k": 12,
+      "silhouette": 0.14084628652375933,
+      "davies_bouldin": 1.4772759634482775,
+      "bic": -19255.394724220816
+    }
+  ],
+  "algorithm_comparison": [
+    {
+      "algorithm": "kmeans",
+      "k": 9,
+      "silhouette": 0.15751290065759874,
+      "davies_bouldin": 1.4320488922465946,
+      "bic": null
+    },
+    {
+      "algorithm": "gmm",
+      "k": 9,
+      "silhouette": 0.022470421491293014,
+      "davies_bouldin": 3.0343040018831116,
+      "bic": -4832.449055222312
+    },
+    {
+      "algorithm": "agglomerative",
+      "k": 9,
+      "silhouette": 0.1337125289965033,
+      "davies_bouldin": 1.598544962973163,
+      "bic": null
+    }
+  ],
+  "silhouette_sample_n": 2000,
+  "scaler_note": "Median imputation and StandardScaler fitted on train only and reused unchanged.",
+  "profile_note": "Profiles include all splits; later value is descriptive and never used to fit or choose k.",
+  "agglomerative_note": "Ward on at most 2000 seeded training rows; nearest-centroid prediction thereafter."
+}
