@@ -382,12 +382,19 @@ def export_best_xi(
     season: int | None = None,
     shortlist_player_ids: list[int] | None = None,
 ) -> Path:
-    """Write `outputs/search/best_xi.json` (pipeline: search-xi).
+    """Write `outputs/search/best_xi.json` (pipeline: search-xi)."""
+    payload = run_best_xi(club_id, season, shortlist_player_ids)
+    path = OUTPUTS / "search" / "best_xi.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    return path
 
-    Without ids: test-split shortlist with per-group quotas (see
-    SHORTLIST_PER_GROUP), ranked by predicted value (p_undervalued is still NaN
-    until C1). With ids: those players, latest season each.
-    """
+
+def _xi_inputs(
+    season: int | None = None,
+    shortlist_player_ids: list[int] | None = None,
+) -> tuple[list[int], str, pd.DataFrame, pd.DataFrame]:
+    """Shortlist ids, their source label, and the (players, scores) tables for search."""
     if shortlist_player_ids is None:
         pool = load_scored_players("test", season, root=OUTPUTS)
         ranked = top_per_slot(pool)
@@ -407,13 +414,28 @@ def export_best_xi(
 
     players = pool[["player_id", "position", "sub_position"]].reset_index(drop=True)
     scores = pool[["player_id", "pred_value"]].reset_index(drop=True)
+    return ids, source, players, scores
+
+
+def run_best_xi(
+    club_id: int | None = None,
+    season: int | None = None,
+    shortlist_player_ids: list[int] | None = None,
+) -> dict:
+    """Run BFS and A* on a shortlist and return the payload. Writes no JSON or CSV.
+
+    Without ids: test-split shortlist per slot (see `top_per_slot`), ranked by
+    predicted value (p_undervalued is still NaN until C1). With ids: those
+    players, latest season each. The comparison step writes its figure.
+    """
+    ids, source, players, scores = _xi_inputs(season, shortlist_player_ids)
     state = initial_xi_state(ids)
 
     bfs = uninformed_search(state, players, scores, algorithm="bfs", expansion_cap=XI_EXPANSION_CAP)
     astar = informed_search(state, players, scores, algorithm="astar", expansion_cap=XI_EXPANSION_CAP)
     comparison = compare_search(bfs, astar)
 
-    payload = {
+    return {
         "club_id": club_id,
         "season": season,
         "shortlist_source": source,
@@ -423,7 +445,31 @@ def export_best_xi(
         "informed": astar,
         "comparison": comparison,
     }
-    path = OUTPUTS / "search" / "best_xi.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-    return path
+
+
+XI_CAP_SWEEP = (500, 1_000, 2_000, 5_000, 10_000)
+
+
+def run_cap_sensitivity(
+    season: int | None = None,
+    caps: tuple[int, ...] = XI_CAP_SWEEP,
+) -> pd.DataFrame:
+    """BFS and A* XI quality and node counts at each expansion cap, on the default shortlist."""
+    ids, _, players, scores = _xi_inputs(season, None)
+    state = initial_xi_state(ids)
+    rows = []
+    for cap in caps:
+        bfs = uninformed_search(state, players, scores, algorithm="bfs", expansion_cap=int(cap))
+        astar = informed_search(state, players, scores, algorithm="astar", expansion_cap=int(cap))
+        rows.append(
+            {
+                "expansion_cap": int(cap),
+                "bfs_quality": bfs["quality"],
+                "bfs_nodes": bfs["nodes_expanded"],
+                "bfs_hit_cap": bfs["hit_cap"],
+                "astar_quality": astar["quality"],
+                "astar_nodes": astar["nodes_expanded"],
+                "astar_hit_cap": astar["hit_cap"],
+            }
+        )
+    return pd.DataFrame(rows)

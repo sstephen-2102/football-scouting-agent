@@ -9,7 +9,7 @@ from app.components.results import artifact_gate, show_warnings
 from src.artifacts import artifact_path
 from src.common.config import OUTPUTS
 from src.common.exceptions import InvalidParameterError, NotBuiltError
-from src.policy.bid import decide_bid
+from src.policy.bid import POLICY_HOLES, decide_bid
 
 
 def render() -> None:
@@ -36,7 +36,7 @@ def render() -> None:
     remaining = st.number_input(
         "Remaining budget EUR", min_value=0.0, value=25_000_000.0, step=1_000_000.0
     )
-    hole = st.selectbox("Position hole", ["FWD", "MID", "DEF", "GK", "ST", "CM", "CB"])
+    hole = st.selectbox("Position hole", list(POLICY_HOLES), index=list(POLICY_HOLES).index("FWD"))
     if st.button("Decide bid/pass") and ready:
         try:
             st.json(decide_bid(int(player_id), float(remaining), str(hole)))

@@ -18,7 +18,7 @@ The product API is a **standalone FastAPI service**. The instructor-facing lab i
 | Split | Time-based: train through 2022/23, validation 2023/24, test 2024/25. 2025/26 is descriptive only |
 | Seed | 42 |
 | Regression target | log1p of next market value (EUR), from `player_valuations` after the season cutoff |
-| Classification target | `undervalued`: actual next value is ≥ 20% above the regression prediction on **validation** residuals |
+| Classification target | `undervalued`: actual next value is at least 20% **below** the regression prediction (`actual * 1.2 <= predicted`, option C) on **validation** residuals |
 | Clustering | Fit on **train** rolling stats only. No market-value column inside the cluster fit |
 | Ranking metrics (regression) | MAE and RMSE on EUR and on log scale; Spearman correlation |
 | Ranking metrics (classification) | PR AUC, ROC AUC, Brier — not accuracy |

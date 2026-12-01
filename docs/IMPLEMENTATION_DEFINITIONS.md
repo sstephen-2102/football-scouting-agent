@@ -240,10 +240,10 @@ Do **not** return accuracy as a headline key.
 `HistGradientBoostingRegressor` (or `GradientBoostingRegressor`). Grid on **validation** only, e.g. `max_depth ∈ {2,3,4}`, `learning_rate ∈ {0.05,0.1}`, `max_iter ∈ {100,200}`. Freeze the best val Spearman (or val RMSE on EUR). **Never** grid on test. Return the fitted model plus stash `best_params_` on the estimator.
 
 **`freeze_undervalued_threshold(val, predicted_value_eur, actual_value_eur, uplift=0.20)`**  
-On **val** rows only, compute `actual / predicted` where predicted > 0. The frozen rule is: label 1 iff `actual >= (1+uplift) * predicted`. Return `1+uplift` (i.e. `1.20`) as the multiplier used at apply time. Do not pick a different cutoff from test.
+On **val** rows only, check predicted > 0. The frozen rule (option C, agreed 1 Dec 2026) is: label 1 iff `actual * (1+uplift) <= predicted`, i.e. the market prices the player at least ~17% below what the stats justify (a bargain in the buying sense). Return `1+uplift` (i.e. `1.20`) as the multiplier used at apply time. Do not pick a different cutoff from test.
 
 **`label_undervalued(frame, predicted_value_eur, actual_value_eur, threshold)`**  
-Boolean/int series, same index. `1` if `actual >= threshold * predicted` and predicted > 0, else `0`.
+Boolean/int series, same index. `1` if `actual * threshold <= predicted` and predicted > 0, else `0`. The label compares the real next value with R1's stats-based value, so a label-1 player is one whose price is already far below what the stats justify.
 
 **`fit_undervalued_classifier(train, feature_columns, label_column="undervalued")`**  
 Labels on train must use the **val-frozen** threshold applied to R1 train predictions (or val labels only for the classifier train set — pick one, document it: recommended = score train with R1, apply frozen threshold, then fit classifier on those labels with the same features). `HistGradientBoostingClassifier` or logistic regression with `predict_proba`. Return the estimator.
@@ -409,7 +409,7 @@ MDP for a **finite** window. Competing clubs are not agents.
 **Actions.** `("bid", "pass")`.
 
 **`reward_if_signed(player_row)`**  
-`actual_or_pred_residual = next_value_eur - pred_value` if actual exists (val replay), else `0` if you only have predictions — **preferred on val:** `next_value_eur - pred_value` (positive = undervalued). If the agent **passes**, reward `0`. If it **bids** and `cost > remaining B`, treat as pass (reward 0, state unchanged). If it bids and can pay, sign: reward = residual, subtract cost, fill the hole (next hole = another vacant group or episode end).
+`actual_or_pred_residual = pred_value - next_value_eur` if actual exists (val replay), else `0` if you only have predictions — **preferred on val:** `pred_value - next_value_eur` (positive = bargain, priced below what the stats justify; same direction as the undervalued label, option C). Negative = overpriced, which is penalised. If the agent **passes**, reward `0`. If it **bids** and `cost > remaining B`, treat as pass (reward 0, state unchanged). If it bids and can pay, sign: reward = residual, subtract cost, fill the hole (next hole = another vacant group or episode end).
 
 **`epsilon_greedy(q_values, state, epsilon)`**  
 With prob ε random action, else argmax Q(state, ·). Missing Q entries = 0.

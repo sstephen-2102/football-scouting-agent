@@ -245,17 +245,39 @@ def export_squad(
     season: int | None = None,
     budget_eur: float | None = None,
 ) -> Path:
-    """Write `outputs/optimize/squad.csv` and `allocation_manifest.json` (pipeline: allocate).
+    """Write `outputs/optimize/squad.csv` and `allocation_manifest.json` (pipeline: allocate)."""
+    table, manifest = run_squad(club_id, season, budget_eur)
+    out_dir = OUTPUTS / "optimize"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = out_dir / "squad.csv"
+    table.to_csv(csv_path, index=False)
+    (out_dir / "allocation_manifest.json").write_text(
+        json.dumps(manifest, indent=2, default=str), encoding="utf-8"
+    )
+    return csv_path
+
+
+def squad_candidates(season: int | None = None, root: Path = OUTPUTS) -> pd.DataFrame:
+    """Test shortlist with per-group quotas and ask cost, one row per player."""
+    pool = load_scored_players("test", season, root=root)
+    shortlist = with_ask_cost(top_per_group(pool))
+    return shortlist[["player_id", "pred_value", "position", "sub_position", "cost"]]
+
+
+def run_squad(
+    club_id: int | None = None,
+    season: int | None = None,
+    budget_eur: float | None = None,
+) -> tuple[pd.DataFrame, dict]:
+    """Run MIP and greedy under B and return (selected-players table, manifest). Writes no CSV or JSON.
 
     Shortlist = test players with per-group quotas (SHORTLIST_PER_GROUP). Cost is
     the cutoff-dated `prev_value_eur`. When `budget_eur` is None and no stable
     forecast budget exists, B defaults to the cheapest legal XI on the shortlist
-    so the MIP is feasible.
+    so the MIP is feasible. The comparison step writes its figure.
     """
     root = OUTPUTS
-    pool = load_scored_players("test", season, root=root)
-    shortlist = with_ask_cost(top_per_group(pool))
-    candidates = shortlist[["player_id", "pred_value", "position", "sub_position", "cost"]]
+    candidates = squad_candidates(season, root)
     frame = _with_group_and_cost(candidates).set_index("player_id", drop=False)
 
     if budget_eur is not None:
@@ -293,11 +315,6 @@ def export_squad(
         rows, columns=["player_id", "slot_or_group", "pred_value", "cost", "source"]
     )
 
-    out_dir = root / "optimize"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = out_dir / "squad.csv"
-    table.to_csv(csv_path, index=False)
-
     manifest = {
         "club_id": club_id,
         "season": season,
@@ -315,7 +332,4 @@ def export_squad(
             k: v for k, v in comparison.items() if k not in {"mip_player_ids", "greedy_player_ids"}
         },
     }
-    (out_dir / "allocation_manifest.json").write_text(
-        json.dumps(manifest, indent=2, default=str), encoding="utf-8"
-    )
-    return csv_path
+    return table, manifest

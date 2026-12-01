@@ -210,3 +210,79 @@ def test_q_key_encoding_round_trips() -> None:
     assert _decode_key(_encode_key(state, "bid")) == (state, "bid")
     empty = ("FWD", 0, ())
     assert _decode_key(_encode_key(empty, "pass")) == (empty, "pass")
+
+
+# --- API inputs are honoured and artifacts are not overwritten -------------------
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from service.main import app  # noqa: E402
+
+client = TestClient(app)
+
+
+def test_search_route_uses_posted_shortlist_and_leaves_artifact_alone(workspace) -> None:
+    ids = [1000 + i for i in range(len(TEST_PLAYERS))]
+    response = client.post(
+        "/v1/search/xi",
+        json={"club_id": 7, "season": 2024, "shortlist_player_ids": ids[:11]},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["club_id"] == 7
+    assert body["shortlist_source"] == "explicit_ids"
+    assert body["shortlist_player_ids"] == ids[:11]
+    assert not (workspace / "search" / "best_xi.json").exists()
+
+
+def test_search_route_rejects_unknown_player_ids(workspace) -> None:
+    ids = [1000 + i for i in range(10)] + [999_999]
+    response = client.post(
+        "/v1/search/xi",
+        json={"club_id": 7, "season": 2024, "shortlist_player_ids": ids},
+    )
+    assert response.status_code == 422
+    assert "999999" in response.json()["detail"]
+
+
+def test_squad_route_uses_posted_budget_and_leaves_artifact_alone(workspace) -> None:
+    response = client.post(
+        "/v1/squad/allocate",
+        json={"club_id": 7, "season": 2024, "budget_eur": 1_000 * MILLION},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["manifest"]["budget_eur"] == 1_000 * MILLION
+    assert body["manifest"]["budget_source"] == "argument"
+    assert body["manifest"]["mip"]["status"] == "optimal"
+    assert len(body["squad"]) >= 11
+    assert not (workspace / "optimize" / "squad.csv").exists()
+
+
+# --- policy holes ----------------------------------------------------------------
+
+def test_export_policy_trains_every_hole(workspace) -> None:
+    path = src.policy.bid.export_policy()
+    comparison = pd.read_csv(path.parent / "policy_comparison.csv")
+    assert set(comparison["hole"]) == set(src.policy.bid.POLICY_HOLES)
+    payload = json.loads(path.read_text())
+    assert set(payload["holes"]) == set(src.policy.bid.POLICY_HOLES)
+    trained = {key.split("|")[0] for key in payload["entries"]}
+    assert trained == set(src.policy.bid.POLICY_HOLES)
+    assert (workspace / "figures" / "policy_regret.png").is_file()
+
+
+def test_decide_bid_rejects_an_untrained_hole() -> None:
+    table = {(("FWD", 3, ()), "bid"): 2.0}
+    with pytest.raises(InvalidParameterError, match="No trained policy for hole 'ST'"):
+        decide_bid(1, 25 * MILLION, "ST", q_table=table)
+    decision = decide_bid(1, 25 * MILLION, "FWD", q_table=table)
+    assert decision["action"] in {"bid", "pass"}
+
+
+def test_policy_route_returns_422_for_untrained_hole(workspace) -> None:
+    src.policy.bid.export_policy()
+    ok = client.post("/v1/policy/bid", json={"player_id": 1, "remaining_budget_eur": 25 * MILLION, "position_hole": "DEF"})
+    assert ok.status_code == 200
+    bad = client.post("/v1/policy/bid", json={"player_id": 1, "remaining_budget_eur": 25 * MILLION, "position_hole": "ST"})
+    assert bad.status_code == 422

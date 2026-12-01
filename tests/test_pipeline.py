@@ -27,6 +27,8 @@ def test_export_commands_are_wired() -> None:
         "search-xi",
         "allocate",
         "policy",
+        "simplex-demo",
+        "sensitivity",
     }
 
 

@@ -16,7 +16,9 @@ from src.forecast.timeseries import export_forecast
 from src.modeling.value import export_player_scores
 from src.optimize.squad import export_squad
 from src.policy.bid import export_policy
+from src.optimize.simplex import export_simplex_demo
 from src.search.xi import export_best_xi
+from src.sensitivity import export_sensitivity
 
 EXPORTS: dict[str, Callable[..., Path]] = {
     "build-seasons": export_player_season_split,
@@ -26,6 +28,8 @@ EXPORTS: dict[str, Callable[..., Path]] = {
     "search-xi": export_best_xi,
     "allocate": export_squad,
     "policy": export_policy,
+    "simplex-demo": export_simplex_demo,
+    "sensitivity": export_sensitivity,
 }
 
 

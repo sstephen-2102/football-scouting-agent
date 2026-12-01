@@ -25,6 +25,16 @@ def test_decide_bid_keys() -> None:
     assert decision["player_id"] == 7
 
 
-def test_reward_prefers_residual() -> None:
-    row = pd.Series({"pred_value": 10.0, "next_value_eur": 13.0})
+def test_reward_is_positive_for_a_bargain() -> None:
+    # Stats say 13m, market settles at 10m: priced below what the stats justify.
+    row = pd.Series({"pred_value": 13.0, "next_value_eur": 10.0})
     assert reward_if_signed(row) == 3.0
+
+
+def test_reward_is_negative_for_an_overpriced_player() -> None:
+    row = pd.Series({"pred_value": 10.0, "next_value_eur": 13.0})
+    assert reward_if_signed(row) == -3.0
+
+
+def test_reward_is_zero_without_an_actual() -> None:
+    assert reward_if_signed(pd.Series({"pred_value": 10.0})) == 0.0

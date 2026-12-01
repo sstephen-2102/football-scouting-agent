@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
-import pandas as pd
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from service.deps import require_artifact
 from service.schemas import AllocateRequest, BidRequest, BidResponse, XiSearchRequest
-from src.artifacts import artifact_path
+from src.common.exceptions import InvalidParameterError
+from src.optimize.squad import run_squad
 from src.policy.bid import decide_bid as policy_decide_bid
+from src.search.xi import run_best_xi
 
 router = APIRouter(prefix="/v1")
 
@@ -36,39 +36,30 @@ def score_player(player_id: int) -> dict[str, int | str]:
 
 @router.post("/search/xi")
 def search_xi(body: XiSearchRequest) -> dict[str, Any]:
+    """Run BFS and A* on the posted shortlist. Does not overwrite the saved artifact."""
     require_artifact("scores")
-    require_artifact("search")
-    payload = json.loads(artifact_path("search").read_text(encoding="utf-8"))
-    return {
-        "status": "ok",
-        "club_id": body.club_id,
-        "season": body.season,
-        "shortlist_source": payload.get("shortlist_source"),
-        "expansion_cap": payload.get("expansion_cap"),
-        "uninformed": payload.get("uninformed"),
-        "informed": payload.get("informed"),
-        "comparison": payload.get("comparison"),
-    }
+    try:
+        payload = run_best_xi(body.club_id, body.season, body.shortlist_player_ids)
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"status": "ok", **payload}
 
 
 @router.post("/squad/allocate")
 def allocate_squad(body: AllocateRequest) -> dict[str, Any]:
-    require_artifact("squad")
-    csv_path = artifact_path("squad")
-    squad_rows = pd.read_csv(csv_path).to_dict(orient="records")
-    manifest_path = csv_path.parent / "allocation_manifest.json"
-    manifest = (
-        json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest_path.is_file()
-        else {}
-    )
+    """Run MIP and greedy under the posted budget. Does not overwrite the saved artifact."""
+    require_artifact("scores")
+    try:
+        table, manifest = run_squad(body.club_id, body.season, body.budget_eur)
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
         "status": "ok",
         "club_id": body.club_id,
         "season": body.season,
         "budget_eur": body.budget_eur,
         "manifest": manifest,
-        "squad": squad_rows,
+        "squad": table.to_dict(orient="records"),
     }
 
 
@@ -76,9 +67,12 @@ def allocate_squad(body: AllocateRequest) -> dict[str, Any]:
 def decide_bid(body: BidRequest) -> BidResponse:
     require_artifact("policy")
     require_artifact("scores")
-    decision = policy_decide_bid(
-        player_id=body.player_id,
-        remaining_budget_eur=body.remaining_budget_eur,
-        position_hole=body.position_hole,
-    )
+    try:
+        decision = policy_decide_bid(
+            player_id=body.player_id,
+            remaining_budget_eur=body.remaining_budget_eur,
+            position_hole=body.position_hole,
+        )
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return BidResponse(**decision)

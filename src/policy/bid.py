@@ -17,7 +17,12 @@ import pandas as pd
 from src.artifacts import artifact_path
 from src.common.config import OUTPUTS, RANDOM_STATE
 from src.common.exceptions import InvalidParameterError
-from src.common.scored_players import load_scored_players, top_per_group, with_ask_cost
+from src.common.scored_players import (
+    SHORTLIST_PER_GROUP,
+    load_scored_players,
+    top_per_group,
+    with_ask_cost,
+)
 from src.optimize.squad import DEFAULT_BUDGET_EUR
 
 BID_ACTIONS = ("bid", "pass")
@@ -46,14 +51,18 @@ def mdp_state(
 
 
 def reward_if_signed(player_row: pd.Series) -> float:
-    """Residual next_value_eur - pred_value when available, else 0."""
+    """Bargain residual pred_value - next_value_eur when the actual is known, else 0.
+
+    Positive = priced below what the stats justify, the same direction as the
+    undervalued label (label 1 iff next * 1.2 <= pred). Negative = overpriced.
+    """
     if not isinstance(player_row, pd.Series):
         raise InvalidParameterError("player_row must be a Series.")
     if "pred_value" not in player_row.index:
         raise InvalidParameterError("player_row needs pred_value.")
     pred = float(player_row["pred_value"])
     if "next_value_eur" in player_row.index and pd.notna(player_row["next_value_eur"]):
-        return float(player_row["next_value_eur"]) - pred
+        return pred - float(player_row["next_value_eur"])
     return 0.0
 
 
@@ -153,11 +162,11 @@ def _episode_return(
     q_table: dict,
     counts: dict,
     rng: Random,
+    hole: str = "FWD",
 ) -> float:
     order = list(shortlist.index)
     rng.shuffle(order)
     budget = float(budget_eur)
-    hole = "FWD"
     total = 0.0
     for idx in order:
         row = shortlist.loc[idx]
@@ -196,6 +205,7 @@ def simulate_transfer_window(
     n_episodes: int = 200,
     random_state: int = RANDOM_STATE,
     q_table: dict | None = None,
+    hole: str = "FWD",
 ) -> dict:
     """Roll out ε-greedy, UCB, Q, or greedy. Return mean/std cumulative residual.
 
@@ -218,7 +228,7 @@ def simulate_transfer_window(
     returns: list[float] = []
     for _ in range(int(n_episodes)):
         returns.append(
-            _episode_return(shortlist, budget_eur, method, table, counts, rng)
+            _episode_return(shortlist, budget_eur, method, table, counts, rng, hole=hole)
         )
     mean = sum(returns) / len(returns)
     var = sum((value - mean) ** 2 for value in returns) / len(returns)
@@ -230,7 +240,7 @@ def simulate_transfer_window(
     }
 
 
-def compare_policies(results: dict[str, dict]) -> pd.DataFrame:
+def compare_policies(results: dict[str, dict], write_figure: bool = True) -> pd.DataFrame:
     """One row per method: mean return, regret vs greedy, n_episodes."""
     if not isinstance(results, dict) or not results:
         raise InvalidParameterError("results must be a non-empty dict.")
@@ -248,24 +258,40 @@ def compare_policies(results: dict[str, dict]) -> pd.DataFrame:
             }
         )
     frame = pd.DataFrame(rows).sort_values("method").reset_index(drop=True)
+    if write_figure:
+        fig, ax = plt.subplots(figsize=(6, 3.5))
+        ax.bar(frame["method"], frame["mean_return"])
+        ax.axhline(greedy_mean, color="black", linestyle="--", label="greedy")
+        ax.set_ylabel("mean return")
+        ax.set_title("Policy mean return vs greedy")
+        ax.legend()
+        fig.tight_layout()
+        _save_figure(fig, OUTPUTS / "figures" / "policy_regret.png")
+    return frame
 
-    figures = OUTPUTS / "figures"
-    figures.mkdir(parents=True, exist_ok=True)
-    path = figures / "policy_regret.png"
-    fig, ax = plt.subplots(figsize=(6, 3.5))
-    ax.bar(frame["method"], frame["mean_return"])
-    ax.axhline(greedy_mean, color="black", linestyle="--", label="greedy")
-    ax.set_ylabel("mean return")
-    ax.set_title("Policy mean return vs greedy")
-    ax.legend()
-    fig.tight_layout()
+
+def _save_figure(fig, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=120)
     plt.close(fig)
-    return frame
+
+
+def _plot_policy_regret(comparison: pd.DataFrame, path: Path) -> None:
+    """Mean return by method, one bar group per hole. Greedy is the reference."""
+    pivot = comparison.pivot(index="method", columns="hole", values="mean_return")
+    fig, ax = plt.subplots(figsize=(7, 3.8))
+    pivot.plot(kind="bar", ax=ax)
+    ax.axhline(0.0, color="black", linewidth=0.8)
+    ax.set_ylabel("mean return (EUR residual per window)")
+    ax.set_title("Policy mean return by position hole (test shortlist)")
+    fig.tight_layout()
+    _save_figure(fig, path)
 
 POLICY_TRAIN_EPISODES = 200
 POLICY_EVAL_EPISODES = 200
 POLICY_METHODS = ("epsilon_greedy", "ucb", "q", "greedy")
+# Slot groups the bid policy can be asked about. Each gets its own trained Q-values.
+POLICY_HOLES = ("GK", "DEF", "MID", "FWD")
 
 
 def train_q_table(
@@ -273,6 +299,7 @@ def train_q_table(
     budget_eur: float,
     n_episodes: int = POLICY_TRAIN_EPISODES,
     random_state: int = RANDOM_STATE,
+    hole: str = "FWD",
 ) -> dict:
     """Train Q(state, action) by replaying the shortlist with the Q-learning rollout."""
     if not isinstance(shortlist, pd.DataFrame) or shortlist.empty:
@@ -281,7 +308,7 @@ def train_q_table(
     q_table: dict = {}
     counts: dict = {}
     for _ in range(int(n_episodes)):
-        _episode_return(shortlist, budget_eur, "q", q_table, counts, rng)
+        _episode_return(shortlist, budget_eur, "q", q_table, counts, rng, hole=hole)
     return q_table
 
 
@@ -299,13 +326,16 @@ def _decode_key(key: str) -> tuple[tuple, str]:
     return (hole, int(budget_bin), mix), action
 
 
-def _q_table_payload(q_table: dict, budget_eur: float, shortlist_ids: list[int]) -> dict:
+def _q_table_payload(q_table: dict, budget_eur: float, shortlist_ids: dict[str, list[int]]) -> dict:
     return {
         "format": "q_table_v1",
         "budget_eur": float(budget_eur),
         "budget_bin_eur": BUDGET_BIN_EUR,
         "actions": list(BID_ACTIONS),
-        "shortlist_player_ids": [int(pid) for pid in shortlist_ids],
+        "holes": list(POLICY_HOLES),
+        "shortlist_player_ids": {
+            hole: [int(pid) for pid in ids] for hole, ids in shortlist_ids.items()
+        },
         "entries": {
             _encode_key(state, action): float(value)
             for (state, action), value in sorted(q_table.items(), key=lambda kv: str(kv[0]))
@@ -334,6 +364,12 @@ def decide_bid(
 ) -> dict:
     """Runtime decision for POST /v1/policy/bid."""
     table = q_table if q_table is not None else _load_q_table()
+    if table:
+        trained = sorted({key[0][0] for key in table})
+        if position_hole not in trained:
+            raise InvalidParameterError(
+                f"No trained policy for hole {position_hole!r}. Trained holes: {trained}."
+            )
     state = mdp_state(position_hole, remaining_budget_eur)
     action = epsilon_greedy(table, state, epsilon=0.0, random_state=RANDOM_STATE)
     rationale = (
@@ -348,40 +384,57 @@ def decide_bid(
 
 
 def export_policy() -> Path:
-    """Train Q on the val shortlist, evaluate four methods on test, write artifacts (pipeline: policy).
+    """Train Q per position hole on val, evaluate four methods per hole on test (pipeline: policy).
 
-    Training uses val so the test split stays held out for the comparison.
-    `epsilon_greedy` acts on the trained table without updating it. `q` learns
-    online while it acts. Writes `outputs/policy/q_table.json` and
-    `outputs/policy/policy_comparison.csv`.
+    For each hole (GK, DEF, MID, FWD) the rollout uses that group's top val candidates
+    to train, and that group's top test candidates to evaluate. `epsilon_greedy` acts on
+    the trained table without updating it; `q` learns online. Writes
+    `outputs/policy/q_table.json`, `outputs/policy/policy_comparison.csv`, and
+    `outputs/figures/policy_regret.png`.
     """
     root = OUTPUTS
     budget = float(DEFAULT_BUDGET_EUR)
-    val_shortlist = with_ask_cost(top_per_group(load_scored_players("val", root=root)))
-    test_shortlist = with_ask_cost(top_per_group(load_scored_players("test", root=root)))
+    val_pool = load_scored_players("val", root=root)
+    test_pool = load_scored_players("test", root=root)
 
-    q_table = train_q_table(val_shortlist, budget, n_episodes=POLICY_TRAIN_EPISODES)
-    results = {}
-    for method in POLICY_METHODS:
-        results[method] = simulate_transfer_window(
-            test_shortlist,
-            budget,
-            method,
-            n_episodes=POLICY_EVAL_EPISODES,
-            q_table=q_table if method == "epsilon_greedy" else None,
-        )
-    comparison = compare_policies(results)
+    q_table: dict = {}
+    shortlist_ids: dict[str, list[int]] = {}
+    frames = []
+    for hole in POLICY_HOLES:
+        val_short = _hole_candidates(val_pool, hole)
+        test_short = _hole_candidates(test_pool, hole)
+        q_hole = train_q_table(val_short, budget, n_episodes=POLICY_TRAIN_EPISODES, hole=hole)
+        q_table.update(q_hole)
+
+        results = {}
+        for method in POLICY_METHODS:
+            results[method] = simulate_transfer_window(
+                test_short,
+                budget,
+                method,
+                n_episodes=POLICY_EVAL_EPISODES,
+                q_table=q_hole if method == "epsilon_greedy" else None,
+                hole=hole,
+            )
+        frame = compare_policies(results, write_figure=False)
+        frame.insert(0, "hole", hole)
+        frames.append(frame)
+        shortlist_ids[hole] = [int(pid) for pid in val_short["player_id"]]
+
+    comparison = pd.concat(frames, ignore_index=True)
+    _plot_policy_regret(comparison, root / "figures" / "policy_regret.png")
 
     out_dir = root / "policy"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "q_table.json"
-    payload = _q_table_payload(
-        q_table,
-        budget,
-        [int(p) for p in val_shortlist["player_id"]],
-    )
+    payload = _q_table_payload(q_table, budget, shortlist_ids)
     payload["train_split"] = "val"
     payload["evaluation_split"] = "test"
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     comparison.to_csv(out_dir / "policy_comparison.csv", index=False)
     return path
+
+
+def _hole_candidates(pool: pd.DataFrame, hole: str) -> pd.DataFrame:
+    """The top `SHORTLIST_PER_GROUP` players for one slot group, with ask cost."""
+    return with_ask_cost(top_per_group(pool, {hole: SHORTLIST_PER_GROUP[hole]}))
