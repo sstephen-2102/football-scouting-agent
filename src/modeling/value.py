@@ -134,7 +134,7 @@ def freeze_undervalued_threshold(
     actual_value_eur: str,
     uplift: float = TARGET_VALUE_UPLIFT,
 ) -> float:
-    """Validation-only residual rule: actual ≥ (1 + uplift) × predicted. Never retune on test."""
+    """Frozen gap factor 1 + uplift; label 1 iff actual × factor ≤ predicted. Val rows only."""
     if uplift < 0:
         raise InvalidParameterError("The uplift cannot be negative.")
     if "split" in val.columns and not (val["split"] == "val").all():
@@ -150,10 +150,10 @@ def label_undervalued(
     actual_value_eur: str,
     threshold: float,
 ) -> pd.Series:
-    """Binary series aligned to `frame.index` using the frozen threshold."""
+    """1 when the real value is at least `threshold` times BELOW R1's stats-based value."""
     predicted = frame[predicted_value_eur]
     actual = frame[actual_value_eur]
-    flag = (predicted > 0) & (actual >= threshold * predicted)
+    flag = (predicted > 0) & (actual * threshold <= predicted)
     return flag.astype(int)
 
 
@@ -219,6 +219,11 @@ def add_labels_from_model(
     return labelled
 
 
+def undervalued_feature_columns(feature_columns: list[str]) -> list[str]:
+    """C1 inputs: the R1 stats plus the player's last value (a price-versus-stats gap, not a forecast)."""
+    return feature_columns + ["prev_value_eur"]
+
+
 def fit_undervalued_classifier(
     train: pd.DataFrame,
     feature_columns: list[str],
@@ -268,6 +273,7 @@ def predict_player_scores(
     model: Any,
     player_seasons: pd.DataFrame,
     feature_columns: list[str],
+    classifier: Any = None,
 ) -> pd.DataFrame:
     """Columns: player_id, season, split, pred_value, p_undervalued, optional archetype."""
     frame = add_position_dummies(player_seasons)
@@ -276,7 +282,33 @@ def predict_player_scores(
     scores = frame[["player_id", "season", "split"]].copy()
     scores["pred_value"] = np.clip(np.expm1(log_prediction), 0, None)
     scores["p_undervalued"] = np.nan
+    if classifier is not None:
+        classifier_columns = list(getattr(classifier, "feature_names_in_", feature_columns))
+        scores["p_undervalued"] = classifier.predict_proba(frame[classifier_columns])[:, 1]
     return scores
+
+
+def fit_r1_and_c1(
+    table: pd.DataFrame, feature_columns: list[str], with_last_value: bool = True
+) -> tuple[Any, Any, float]:
+    """Fit R1 (stats only), freeze the threshold on val, label honestly, fit C1.
+
+    C1 also sees the last value unless `with_last_value` is False (the stats-only baseline).
+    """
+    train = table[table["split"] == "train"]
+    val = table[table["split"] == "val"]
+
+    r1 = fit_gradient_boosting_value(train, feature_columns, val=val)
+    val_scored = val.assign(
+        r1_pred_value=np.clip(np.expm1(r1.predict(val[feature_columns])), 0, None)
+    )
+    threshold = freeze_undervalued_threshold(val_scored, "r1_pred_value", "next_value_eur")
+
+    train_labelled = add_undervalued_labels(train, feature_columns, r1.best_params_, threshold)
+    val_labelled = add_labels_from_model(val, r1, feature_columns, threshold)
+    c1_columns = undervalued_feature_columns(feature_columns) if with_last_value else feature_columns
+    c1 = fit_undervalued_classifier(train_labelled, c1_columns, val=val_labelled)
+    return r1, c1, threshold
 
 
 def export_player_scores() -> Path:
@@ -284,10 +316,8 @@ def export_player_scores() -> Path:
     table = add_position_dummies(pd.read_parquet(SPLIT_TABLE))
     columns = ridge_feature_columns()
 
-    train = table[table["split"] == "train"]
-    val = table[table["split"] == "val"]
-    model = fit_gradient_boosting_value(train, columns, val=val)
-    scores = predict_player_scores(model, table, columns)
+    r1, c1, _ = fit_r1_and_c1(table, columns)
+    scores = predict_player_scores(r1, table, columns, classifier=c1)
 
     SCORES_PATH.parent.mkdir(parents=True, exist_ok=True)
     scores.to_parquet(SCORES_PATH, index=False)

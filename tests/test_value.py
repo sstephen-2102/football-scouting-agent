@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.ensemble import HistGradientBoostingClassifier
 
 from src.common.exceptions import InvalidParameterError
 from src.modeling.value import (
@@ -20,6 +21,7 @@ from src.modeling.value import (
     persistence_baseline,
     predict_player_scores,
     ridge_feature_columns,
+    undervalued_feature_columns,
 )
 
 
@@ -157,7 +159,7 @@ def _label_frame() -> pd.DataFrame:
         {
             "split": "val",
             "pred": [10.0, 10.0, 10.0, 0.0, 5.0],
-            "actual": [12.0, 11.0, 6.0, 3.0, 6.5],
+            "actual": [12.0, 9.0, 6.0, 3.0, 4.0],
         },
         index=[7, 8, 9, 10, 11],
     )
@@ -176,8 +178,9 @@ def test_threshold_rejects_non_val_rows() -> None:
 
 def test_label_follows_the_frozen_rule() -> None:
     labels = label_undervalued(_label_frame(), "pred", "actual", 1.2)
-    # ratio 1.2 -> 1 (on the line), 1.1 -> 0, 0.6 -> 0, zero prediction -> 0, 1.3 -> 1
-    assert labels.tolist() == [1, 0, 0, 0, 1]
+    # priced above the stats (12 vs 10) -> 0, 9 x 1.2 = 10.8 > 10 -> 0, 6 x 1.2 = 7.2 <= 10 -> 1,
+    # zero prediction -> 0, 4 x 1.2 = 4.8 <= 5 -> 1
+    assert labels.tolist() == [0, 0, 1, 0, 1]
     assert list(labels.index) == [7, 8, 9, 10, 11]
 
 
@@ -262,5 +265,38 @@ def test_add_labels_from_model_uses_the_frozen_rule() -> None:
 
     frame = pd.DataFrame({"next_value_eur": [13.0, 11.0, 6.0], "x": [0, 0, 0]})
     labelled = add_labels_from_model(frame, _Fixed(), ["x"], 1.2)
-    assert labelled["undervalued"].tolist() == [1, 0, 0]
+    assert labelled["undervalued"].tolist() == [0, 0, 1]
     assert "undervalued" not in frame.columns
+
+
+def test_scores_fill_p_undervalued_when_a_classifier_is_given() -> None:
+    table = add_position_dummies(_toy_table(60))
+    columns = ridge_feature_columns()
+    model = fit_ridge_value(table, columns)
+
+    class _FixedProba:
+        def predict_proba(self, frame: pd.DataFrame) -> np.ndarray:
+            return np.column_stack([np.full(len(frame), 0.7), np.full(len(frame), 0.3)])
+
+    with_classifier = predict_player_scores(model, table, columns, classifier=_FixedProba())
+    assert with_classifier["p_undervalued"].tolist() == [0.3] * len(table)
+    without = predict_player_scores(model, table, columns)
+    assert without["p_undervalued"].isna().all()
+
+
+def test_classifier_inputs_add_last_value_and_r1_never_sees_it() -> None:
+    assert "prev_value_eur" not in ridge_feature_columns()
+    columns = undervalued_feature_columns(ridge_feature_columns())
+    assert columns == ridge_feature_columns() + ["prev_value_eur"]
+    assert len(ridge_feature_columns()) == 13
+
+
+def test_scores_use_the_columns_the_classifier_was_fitted_on() -> None:
+    table = add_position_dummies(_toy_table(60))
+    columns = ridge_feature_columns()
+    model = fit_ridge_value(table, columns)
+    subset = columns[:3]
+    labels = np.arange(len(table)) % 2
+    classifier = HistGradientBoostingClassifier(max_iter=5).fit(table[subset], labels)
+    scores = predict_player_scores(model, table, columns, classifier=classifier)
+    assert scores["p_undervalued"].between(0, 1).all()
