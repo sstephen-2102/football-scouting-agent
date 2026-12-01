@@ -3,8 +3,9 @@
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
+from sklearn.metrics import average_precision_score, roc_auc_score
 
-from src.common.exceptions import InvalidParameterError, not_built
+from src.common.exceptions import InvalidParameterError
 
 
 def regression_metrics(
@@ -34,4 +35,21 @@ def classification_metrics(
     y_score: pd.Series,
 ) -> dict:
     """PR AUC, ROC AUC, Brier. Do not return accuracy as a headline metric."""
-    not_built("member_b", "classification_metrics")
+    actual = np.asarray(y_true, dtype=float)
+    score = np.asarray(y_score, dtype=float)
+    if len(actual) != len(score):
+        raise InvalidParameterError("y_true and y_score must have the same length.")
+    if not np.isin(actual, [0.0, 1.0]).all():
+        raise InvalidParameterError("y_true must contain only 0 and 1.")
+    if np.isnan(score).any() or ((score < 0) | (score > 1)).any():
+        raise InvalidParameterError("y_score must be probabilities between 0 and 1.")
+    if len(np.unique(actual)) < 2:
+        raise InvalidParameterError("y_true needs both classes to score a ranking.")
+
+    return {
+        "pr_auc": float(average_precision_score(actual, score)),
+        "roc_auc": float(roc_auc_score(actual, score)),
+        "brier": float(np.mean((score - actual) ** 2)),
+        "n": len(actual),
+        "prevalence": float(actual.mean()),
+    }

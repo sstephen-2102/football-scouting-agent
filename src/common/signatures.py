@@ -34,18 +34,11 @@ from src.modeling.importance import (
     permutation_importance_table,
     select_scorecard_features,
 )
-from src.modeling.metrics import classification_metrics
 from src.modeling.sequence import (
     compare_sequence_to_tabular,
     fit_conv1d_value,
     fit_lstm_value,
     last_k_appearance_windows,
-)
-from src.modeling.value import (
-    compare_value_models,
-    fit_undervalued_classifier,
-    freeze_undervalued_threshold,
-    label_undervalued,
 )
 from src.optimize.squad import export_squad
 from src.policy.bid import export_policy
@@ -53,11 +46,6 @@ from src.search.xi import export_best_xi
 
 # (callable, owner, required parameter names)
 STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
-    (classification_metrics, "member_b", ("y_true", "y_score")),
-    (freeze_undervalued_threshold, "member_b", ("val", "predicted_value_eur", "actual_value_eur")),
-    (label_undervalued, "member_b", ("frame", "predicted_value_eur", "actual_value_eur", "threshold")),
-    (fit_undervalued_classifier, "member_b", ("train", "feature_columns")),
-    (compare_value_models, "member_b", ("results",)),
     (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
     (fit_lstm_value, "member_b", ("x_train", "y_train")),
     (fit_conv1d_value, "member_b", ("x_train", "y_train")),
