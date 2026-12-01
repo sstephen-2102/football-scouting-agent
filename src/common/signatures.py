@@ -40,9 +40,6 @@ from src.modeling.sequence import (
     fit_lstm_value,
     last_k_appearance_windows,
 )
-from src.modeling.value import (
-    compare_value_models,
-)
 from src.optimize.squad import export_squad
 from src.policy.bid import export_policy
 from src.search.xi import export_best_xi
@@ -65,7 +62,6 @@ STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
     (evaluate_forecast, "member_a", ("y_true", "y_pred")),
     (map_forecast_to_budget, "member_a", ("forecast",)),
     (export_forecast, "member_a", ()),
-    (compare_value_models, "member_b", ("results",)),
     (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
     (fit_lstm_value, "member_b", ("x_train", "y_train")),
     (fit_conv1d_value, "member_b", ("x_train", "y_train")),

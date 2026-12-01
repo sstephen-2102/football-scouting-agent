@@ -19,7 +19,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.common.config import OUTPUTS, RANDOM_STATE, TARGET_VALUE_UPLIFT
-from src.common.exceptions import InvalidParameterError, not_built
+from src.common.exceptions import InvalidParameterError
 from src.modeling.metrics import classification_metrics, regression_metrics
 
 POSITIONS = ["Attack", "Defender", "Goalkeeper", "Midfield", "Missing"]
@@ -264,9 +264,28 @@ def fit_undervalued_classifier(
     return best_model
 
 
+METRIC_ORDER = [
+    "mae_eur", "rmse_eur", "mae_log", "rmse_log", "spearman",
+    "pr_auc", "roc_auc", "brier", "prevalence", "n",
+]
+
+
 def compare_value_models(results: dict[str, dict]) -> pd.DataFrame:
-    """One row per setup (R0, R1, C1, S1) with the locked metrics."""
-    not_built("member_b", "compare_value_models")
+    """One row per setup, one column per metric; a metric a setup lacks stays empty (NaN)."""
+    # Piece 1: guards
+    if not results:
+        raise InvalidParameterError("Give at least one setup to compare.")
+    if not all(isinstance(metrics, dict) for metrics in results.values()):
+        raise InvalidParameterError("Each setup must map to a metrics dictionary.")
+
+    # Piece 2: setup names become rows, metric names become columns
+    table = pd.DataFrame.from_dict(results, orient="index")
+    table.index.name = "setup"
+
+    # Piece 3: locked metric order first, any extra keys after
+    first = [name for name in METRIC_ORDER if name in table.columns]
+    rest = [name for name in table.columns if name not in METRIC_ORDER]
+    return table[first + rest]
 
 
 def predict_player_scores(

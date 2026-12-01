@@ -11,6 +11,7 @@ from src.modeling.value import (
     add_labels_from_model,
     add_position_dummies,
     add_undervalued_labels,
+    compare_value_models,
     evaluate_on_split,
     fit_gradient_boosting_value,
     fit_ridge_value,
@@ -300,3 +301,26 @@ def test_scores_use_the_columns_the_classifier_was_fitted_on() -> None:
     classifier = HistGradientBoostingClassifier(max_iter=5).fit(table[subset], labels)
     scores = predict_player_scores(model, table, columns, classifier=classifier)
     assert scores["p_undervalued"].between(0, 1).all()
+
+
+def test_comparison_table_has_one_row_per_setup_in_locked_column_order() -> None:
+    results = {
+        "R1": {"n": 10, "spearman": 0.5, "mae_eur": 1.0},
+        "C1": {"n": 10, "brier": 0.2, "pr_auc": 0.6},
+    }
+    table = compare_value_models(results)
+    assert list(table.index) == ["R1", "C1"]
+    assert list(table.columns) == ["mae_eur", "spearman", "pr_auc", "brier", "n"]
+
+
+def test_comparison_table_leaves_missing_metrics_empty() -> None:
+    table = compare_value_models({"R1": {"mae_eur": 1.0}, "C1": {"pr_auc": 0.6}})
+    assert np.isnan(table.loc["R1", "pr_auc"])
+    assert np.isnan(table.loc["C1", "mae_eur"])
+
+
+def test_comparison_table_rejects_empty_and_non_dictionary_input() -> None:
+    with pytest.raises(InvalidParameterError):
+        compare_value_models({})
+    with pytest.raises(InvalidParameterError):
+        compare_value_models({"R1": 0.5})
