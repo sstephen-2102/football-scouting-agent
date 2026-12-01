@@ -46,8 +46,21 @@ from src.search.xi import export_best_xi
 
 # (callable, owner, required parameter names)
 STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
-    (cluster_feature_matrix, "member_a", ("train",)),
+    (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
+    (fit_lstm_value, "member_b", ("x_train", "y_train")),
+    (fit_conv1d_value, "member_b", ("x_train", "y_train")),
+    (compare_sequence_to_tabular, "member_b", ("sequence_metrics", "tabular_metrics")),
+    (permutation_importance_table, "member_b", ("model", "features", "target")),
+    (select_scorecard_features, "member_b", ("importance",)),
+    (export_best_xi, "member_c", ()),
+    (export_squad, "member_c", ()),
+    (export_policy, "member_c", ()),
+]
+
+# Implemented functions retain signature checks and have behavioral tests.
+IMPLEMENTED = [
     (fit_kmeans, "member_a", ("features", "k")),
+    (cluster_feature_matrix, "member_a", ("train",)),
     (fit_gmm, "member_a", ("features", "k")),
     (fit_agglomerative, "member_a", ("features", "k")),
     (select_k, "member_a", ("features",)),
@@ -62,13 +75,4 @@ STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
     (evaluate_forecast, "member_a", ("y_true", "y_pred")),
     (map_forecast_to_budget, "member_a", ("forecast",)),
     (export_forecast, "member_a", ()),
-    (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
-    (fit_lstm_value, "member_b", ("x_train", "y_train")),
-    (fit_conv1d_value, "member_b", ("x_train", "y_train")),
-    (compare_sequence_to_tabular, "member_b", ("sequence_metrics", "tabular_metrics")),
-    (permutation_importance_table, "member_b", ("model", "features", "target")),
-    (select_scorecard_features, "member_b", ("importance",)),
-    (export_best_xi, "member_c", ()),
-    (export_squad, "member_c", ()),
-    (export_policy, "member_c", ()),
 ]
