@@ -2,13 +2,12 @@
 
 import sys
 
-import pytest
-
 from src.artifacts import artifact_status
 from src.pipeline import EXPORTS, main
 
 
-def test_artifact_owners_and_member_stubs_missing() -> None:
+def test_artifact_owners_and_member_stubs_missing(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("src.artifacts.OUTPUTS", tmp_path)
     status = artifact_status()
     assert status["split"]["owner"] == "shared"
     assert status["archetypes"]["owner"] == "member_a"
@@ -31,9 +30,9 @@ def test_export_commands_are_wired() -> None:
     }
 
 
-def test_cluster_command_is_still_a_stub(monkeypatch) -> None:
+def test_cluster_command_calls_its_export(monkeypatch, tmp_path, capsys) -> None:
+    destination = tmp_path / "archetypes.parquet"
+    monkeypatch.setitem(EXPORTS, "cluster", lambda: destination)
     monkeypatch.setattr(sys, "argv", ["pipeline", "cluster"])
-    with pytest.raises(SystemExit) as error:
-        main()
-    assert "signature stub" in str(error.value)
-    assert "member_a" in str(error.value)
+    main()
+    assert str(destination) in capsys.readouterr().out
