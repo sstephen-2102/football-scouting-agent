@@ -30,7 +30,15 @@ from src.optimize.squad import (  # noqa: E402
     solve_squad_mip,
     squad_candidates,
 )
-from src.search.xi import XI_CAP_SWEEP, run_cap_sensitivity  # noqa: E402
+from src.search.xi import (  # noqa: E402
+    XI_CAP_SWEEP,
+    XI_EXPANSION_CAP,
+    _xi_inputs,
+    informed_search,
+    initial_xi_state,
+    run_cap_sensitivity,
+    uninformed_search,
+)
 
 BUDGET_SWEEP_EUR = tuple(float(b) for b in range(200_000_000, 400_000_001, 25_000_000))
 
@@ -65,6 +73,42 @@ def run_budget_sensitivity(
                 "comparable": bool(feasible and greedy_n == 11),
                 "quality_gap": mip_quality - greedy_quality if feasible else float("nan"),
                 "min_feasible_budget_eur": float(min_budget) if min_budget is not None else float("nan"),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def run_split_check(season: int | None = None, splits: tuple[str, ...] = ("val", "test")) -> pd.DataFrame:
+    """Do the XI and squad conclusions depend on which split the shortlist comes from?
+
+    Neither step fits a model or uses realised outcomes, so the choice cannot leak. The
+    headline exports use test; this reruns both comparisons on each split. It calls the
+    searches and the MIP directly, so it does not overwrite the comparison figures.
+    """
+    rows = []
+    for split in splits:
+        ids, _, players, scores = _xi_inputs(season, None, split)
+        state = initial_xi_state(ids)
+        bfs = uninformed_search(state, players, scores, algorithm="bfs", expansion_cap=XI_EXPANSION_CAP)
+        astar = informed_search(state, players, scores, algorithm="astar", expansion_cap=XI_EXPANSION_CAP)
+
+        candidates = squad_candidates(season, split=split)
+        budget = _min_feasible_xi_budget(_with_group_and_cost(candidates))
+        mip = solve_squad_mip(formulate_squad_mip(candidates, budget))
+        greedy = greedy_spend(candidates, budget)
+        rows.append(
+            {
+                "split": split,
+                "xi_shortlist_size": len(ids),
+                "bfs_filled": len(bfs["xi"]),
+                "bfs_quality": float(bfs["quality"]),
+                "astar_filled": len(astar["xi"]),
+                "astar_quality": float(astar["quality"]),
+                "squad_budget_eur": float(budget),
+                "mip_n_players": len(mip["player_ids"]),
+                "mip_quality": float(mip["quality"]),
+                "greedy_n_players": len(greedy["player_ids"]),
+                "greedy_quality": float(greedy["quality"]),
             }
         )
     return pd.DataFrame(rows)
@@ -121,6 +165,8 @@ def export_sensitivity(season: int | None = None) -> Path:
     budget = run_budget_sensitivity(season)
     budget.to_csv(out_dir / "budget_sensitivity.csv", index=False)
     _plot_budget(budget, figures / "budget_sensitivity.png")
+
+    run_split_check(season).to_csv(out_dir / "split_check.csv", index=False)
 
     caps = run_cap_sensitivity(season, XI_CAP_SWEEP)
     caps.to_csv(out_dir / "xi_cap_sensitivity.csv", index=False)

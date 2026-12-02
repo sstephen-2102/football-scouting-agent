@@ -360,3 +360,14 @@ def test_repo_relative_keeps_artifacts_machine_independent(tmp_path) -> None:
 
     assert repo_relative(OUTPUTS / "figures" / "a.png") == "outputs/figures/a.png"
     assert repo_relative(tmp_path / "a.png") == str(tmp_path / "a.png")
+
+
+def test_split_check_compares_val_and_test_without_touching_figures(workspace) -> None:
+    from src.sensitivity import run_split_check
+
+    frame = run_split_check()
+    assert list(frame["split"]) == ["val", "test"]
+    assert (frame["astar_filled"] == 11).all()
+    assert (frame["astar_quality"] >= frame["bfs_quality"]).all()
+    assert (frame["mip_quality"] >= frame["greedy_quality"] - 1e-6).all()
+    assert not (workspace / "figures").exists()  # the check must not overwrite comparison figures

@@ -51,6 +51,19 @@ Inputs for the paper sections and talk blocks owned by Sanjay Varghese Stephen (
 - **How to read it.** Greedy wins DEF, MID and FWD. With the score bin the learners get much closer, and in GK greedy loses €27.7M per window while Q and UCB lose almost nothing. This is partly by construction: greedy sees the whole ordered list, the learners see a shuffled stream.
 - **Figure.** `outputs/figures/policy_regret.png`.
 
+## 3b. Which split the shortlists come from
+
+- **Decision.** The XI search and the squad MIP use the **test** shortlist (the 2024 season). The bid policy trains on the **val** shortlist and is evaluated on the **test** shortlist. The plan's Week 4 row says "search comparison on val shortlist"; we kept test and report val as a robustness check instead.
+- **Why test is safe.** The search and the MIP fit nothing and use no realised outcomes (quality is `pred_value`, cost is the cutoff-dated last valuation), so the choice cannot leak labels or tune on held-out data. Test is also the latest season, which is the pool a scout would be looking at, and the R1 model was selected on val, so val predictions are the less honest input.
+- **Robustness** (`python -m src.pipeline sensitivity`, `outputs/sensitivity/split_check.csv`). Same code, shortlist from each split:
+
+| Split | BFS filled / quality | A* filled / quality | Budget | MIP players / quality | Greedy players / quality |
+|---|---|---|---|---|---|
+| val (2023) | 8 / €366.2M | 11 / €636.6M | €326.0M | 11 / €499.6M | 4 / €366.1M |
+| test (2024) | 8 / €288.4M | 11 / €566.2M | €356.0M | 11 / €550.2M | 4 / €394.3M |
+
+- **How to read it.** The conclusions do not change with the split: A* completes the XI where BFS stalls at 8, and the MIP fills a legal XI where greedy buys 4. Only the euro levels move, because different players are on the shortlist. Say "holds on both splits", not that the levels are comparable across splits.
+
 ## 4. Limits to state in the paper
 
 - XI search was compared at the expansion cap, not at convergence.

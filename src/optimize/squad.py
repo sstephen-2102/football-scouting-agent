@@ -257,9 +257,11 @@ def export_squad(
     return csv_path
 
 
-def squad_candidates(season: int | None = None, root: Path = OUTPUTS) -> pd.DataFrame:
-    """Test shortlist with per-group quotas and ask cost, one row per player."""
-    pool = load_scored_players("test", season, root=root)
+def squad_candidates(
+    season: int | None = None, root: Path = OUTPUTS, split: str = "test"
+) -> pd.DataFrame:
+    """Shortlist (test by default) with per-group quotas and ask cost, one row per player."""
+    pool = load_scored_players(split, season, root=root)
     shortlist = with_ask_cost(top_per_group(pool))
     return shortlist[["player_id", "pred_value", "position", "sub_position", "cost"]]
 

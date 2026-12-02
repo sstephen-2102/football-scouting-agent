@@ -393,13 +393,17 @@ def export_best_xi(
 def _xi_inputs(
     season: int | None = None,
     shortlist_player_ids: list[int] | None = None,
+    split: str = "test",
 ) -> tuple[list[int], str, pd.DataFrame, pd.DataFrame]:
-    """Shortlist ids, their source label, and the (players, scores) tables for search."""
+    """Shortlist ids, their source label, and the (players, scores) tables for search.
+
+    `split` only matters for the default shortlist; the exports use test.
+    """
     if shortlist_player_ids is None:
-        pool = load_scored_players("test", season, root=OUTPUTS)
+        pool = load_scored_players(split, season, root=OUTPUTS)
         ranked = top_per_slot(pool)
         ids = [int(pid) for pid in ranked["player_id"]]
-        source = "per_slot_test_by_pred_value"
+        source = f"per_slot_{split}_by_pred_value"
     else:
         ids = [int(pid) for pid in shortlist_player_ids]
         pool = load_scored_players(None, season, root=OUTPUTS)
