@@ -152,13 +152,16 @@ def write_experiment_report(
     experiments_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    comparison_path = experiments_dir / "model_comparison.csv"
+    suffix = "" if report["split"] == "test" else f"_{report['split']}"
+    comparison_path = experiments_dir / f"model_comparison{suffix}.csv"
     report["comparison"].to_csv(comparison_path)
-    params_path = experiments_dir / "best_params.json"
+    params_path = experiments_dir / f"best_params{suffix}.json"
     params_path.write_text(json.dumps(report["params"], indent=2))
-    importance_path = experiments_dir / "permutation_importance.csv"
+    importance_path = experiments_dir / f"permutation_importance{suffix}.csv"
     report["importance"].to_csv(importance_path, index=False)
 
-    figure_one = plot_r0_vs_r1(report["comparison"], report["split"], figures_dir / "r0_vs_r1.png")
-    figure_two = plot_pr_roc(report["curves"], report["split"], figures_dir / "pr_roc.png")
+    figure_one = plot_r0_vs_r1(
+        report["comparison"], report["split"], figures_dir / f"r0_vs_r1{suffix}.png"
+    )
+    figure_two = plot_pr_roc(report["curves"], report["split"], figures_dir / f"pr_roc{suffix}.png")
     return [comparison_path, params_path, importance_path, figure_one, figure_two]

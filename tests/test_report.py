@@ -1,5 +1,6 @@
 """Member B — the experiment report on a toy table (validation split only)."""
 
+import inspect
 import json
 
 import numpy as np
@@ -8,7 +9,11 @@ import pytest
 
 from src.common.exceptions import InvalidParameterError
 from src.modeling.report import build_experiment_report, write_experiment_report
-from src.modeling.value import add_position_dummies, ridge_feature_columns
+from src.modeling.value import (
+    add_position_dummies,
+    export_player_scores,
+    ridge_feature_columns,
+)
 
 
 def _toy_experiment_table(rows: int = 150) -> pd.DataFrame:
@@ -66,14 +71,24 @@ def test_report_rejects_the_train_split() -> None:
         build_experiment_report(_toy_experiment_table(), ridge_feature_columns(), "train")
 
 
-def test_report_files_are_written(report: dict, tmp_path) -> None:
+def test_validation_report_files_carry_a_val_suffix(report: dict, tmp_path) -> None:
     paths = write_experiment_report(report, tmp_path / "exp", tmp_path / "fig")
     assert [path.name for path in paths] == [
-        "model_comparison.csv",
-        "best_params.json",
-        "permutation_importance.csv",
-        "r0_vs_r1.png",
-        "pr_roc.png",
+        "model_comparison_val.csv",
+        "best_params_val.json",
+        "permutation_importance_val.csv",
+        "r0_vs_r1_val.png",
+        "pr_roc_val.png",
     ]
     assert all(path.stat().st_size > 0 for path in paths)
     assert json.loads(paths[1].read_text())["report_split"] == "val"
+
+
+def test_only_a_test_report_writes_the_canonical_names(report: dict, tmp_path) -> None:
+    paths = write_experiment_report({**report, "split": "test"}, tmp_path / "exp", tmp_path / "fig")
+    assert [path.name for path in paths][:2] == ["model_comparison.csv", "best_params.json"]
+
+
+def test_scores_export_defaults_to_the_validation_report() -> None:
+    default = inspect.signature(export_player_scores).parameters["report_split"].default
+    assert default == "val"
