@@ -57,12 +57,12 @@ def _write_workspace(root, test_players=TEST_PLAYERS, *, with_val: bool = True) 
     rows, split_rows = [], []
     for index, (sub, pred) in enumerate(test_players):
         pid = 1000 + index
-        rows.append({"player_id": pid, "season": 2024, "split": "test", "pred_value": pred * MILLION, "p_undervalued": float("nan")})
+        rows.append({"player_id": pid, "season": 2024, "split": "test", "pred_value": pred * MILLION, "p_undervalued": 0.1 + 0.2 * (index % 5)})
         split_rows.append({"player_id": pid, "season": 2024, "position": SUB_TO_POSITION[sub], "sub_position": sub, "prev_value_eur": pred * 0.9 * MILLION, "next_value_eur": pred * 1.1 * MILLION, "split": "test"})
     if with_val:
         for index, (sub, pred) in enumerate(TEST_PLAYERS):
             pid = 2000 + index
-            rows.append({"player_id": pid, "season": 2023, "split": "val", "pred_value": pred * MILLION, "p_undervalued": float("nan")})
+            rows.append({"player_id": pid, "season": 2023, "split": "val", "pred_value": pred * MILLION, "p_undervalued": 0.1 + 0.2 * (index % 5)})
             split_rows.append({"player_id": pid, "season": 2023, "position": SUB_TO_POSITION[sub], "sub_position": sub, "prev_value_eur": pred * 0.9 * MILLION, "next_value_eur": (pred * 1.2 + index % 3) * MILLION, "split": "val"})
     (root / "experiments").mkdir(parents=True, exist_ok=True)
     (root / "splits").mkdir(parents=True, exist_ok=True)
@@ -187,6 +187,7 @@ def test_policy_export_round_trips_into_decide_bid(workspace) -> None:
     table = _load_q_table()
     assert table, "trained Q-table should load back from the artifact"
     assert all(isinstance(key, tuple) and len(key) == 2 for key in table)
+    assert all(len(state) == 4 for state, _ in table), "state = hole, budget bin, mix, score bin"
     decision = decide_bid(1000, 50 * MILLION, "FWD")
     assert decision["action"] in {"bid", "pass"}
 
@@ -206,9 +207,9 @@ def test_epsilon_greedy_does_not_update_the_table(workspace) -> None:
 
 
 def test_q_key_encoding_round_trips() -> None:
-    state = ("FWD", 7, (2, 0, 1))
+    state = ("FWD", 7, (2, 0, 1), 2)
     assert _decode_key(_encode_key(state, "bid")) == (state, "bid")
-    empty = ("FWD", 0, ())
+    empty = ("FWD", 0, (), -1)
     assert _decode_key(_encode_key(empty, "pass")) == (empty, "pass")
 
 
@@ -270,10 +271,14 @@ def test_export_policy_trains_every_hole(workspace) -> None:
     trained = {key.split("|")[0] for key in payload["entries"]}
     assert trained == set(src.policy.bid.POLICY_HOLES)
     assert (workspace / "figures" / "policy_regret.png").is_file()
+    assert payload["format"] == "q_table_v2"
+    assert payload["score_bin_source"] == "p_undervalued"
+    assert set(payload["score_edges"]) == set(src.policy.bid.POLICY_HOLES)
+    assert payload["greedy_ranked_by"] == dict.fromkeys(src.policy.bid.POLICY_HOLES, "p_undervalued")
 
 
 def test_decide_bid_rejects_an_untrained_hole() -> None:
-    table = {(("FWD", 3, ()), "bid"): 2.0}
+    table = {(("FWD", 3, (), -1), "bid"): 2.0}
     with pytest.raises(InvalidParameterError, match="No trained policy for hole 'ST'"):
         decide_bid(1, 25 * MILLION, "ST", q_table=table)
     decision = decide_bid(1, 25 * MILLION, "FWD", q_table=table)
@@ -282,7 +287,54 @@ def test_decide_bid_rejects_an_untrained_hole() -> None:
 
 def test_policy_route_returns_422_for_untrained_hole(workspace) -> None:
     src.policy.bid.export_policy()
-    ok = client.post("/v1/policy/bid", json={"player_id": 1, "remaining_budget_eur": 25 * MILLION, "position_hole": "DEF"})
+    ok = client.post("/v1/policy/bid", json={"player_id": 1001, "remaining_budget_eur": 25 * MILLION, "position_hole": "DEF"})
     assert ok.status_code == 200
-    bad = client.post("/v1/policy/bid", json={"player_id": 1, "remaining_budget_eur": 25 * MILLION, "position_hole": "ST"})
+    assert "score_bin=" in ok.json()["rationale"]
+    bad = client.post("/v1/policy/bid", json={"player_id": 1001, "remaining_budget_eur": 25 * MILLION, "position_hole": "ST"})
     assert bad.status_code == 422
+
+
+def test_policy_route_returns_422_for_an_unscored_player(workspace) -> None:
+    src.policy.bid.export_policy()
+    response = client.post("/v1/policy/bid", json={"player_id": 999_999, "remaining_budget_eur": 25 * MILLION, "position_hole": "FWD"})
+    assert response.status_code == 422
+    assert "999999" in response.json()["detail"]
+
+
+def test_decide_bid_uses_the_players_score_bin(workspace) -> None:
+    src.policy.bid.export_policy()
+    decision = decide_bid(1001, 50 * MILLION, "DEF")  # 1001 has p_undervalued 0.3
+    assert "score_bin=" in decision["rationale"]
+    assert "score_bin=unknown" not in decision["rationale"]
+
+
+def test_old_policy_artifact_format_is_rejected(workspace) -> None:
+    path = workspace / "policy" / "q_table.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"format": "q_table_v1", "entries": {}}), encoding="utf-8")
+    with pytest.raises(InvalidParameterError, match="rerun"):
+        _load_q_table()
+
+
+# --- sensitivity sweeps ------------------------------------------------------------
+
+def test_budget_sweep_reports_players_bought_and_comparability(workspace) -> None:
+    from src.sensitivity import run_budget_sensitivity
+
+    frame = run_budget_sensitivity(budgets=(1 * MILLION, 1_000 * MILLION))
+    poor, rich = frame.iloc[0], frame.iloc[1]
+    assert poor["mip_status"] == "infeasible"
+    assert pd.isna(poor["mip_quality"]) and pd.isna(poor["quality_gap"])
+    assert not poor["comparable"]
+    assert poor["greedy_n_players"] < 11  # kept, not blanked: it shows how far greedy got
+    assert rich["mip_status"] == "optimal" and rich["greedy_n_players"] == 11
+    assert rich["comparable"]
+    assert rich["quality_gap"] >= -1e-6
+    assert rich["min_feasible_budget_eur"] > 0
+
+
+def test_cap_sweep_reports_both_searches_at_each_cap(workspace) -> None:
+    frame = src.search.xi.run_cap_sensitivity(caps=(50, 500))
+    assert list(frame["expansion_cap"]) == [50, 500]
+    assert {"bfs_quality", "astar_quality", "bfs_hit_cap", "astar_hit_cap"} <= set(frame.columns)
+    assert (frame["astar_nodes"] <= frame["expansion_cap"]).all()

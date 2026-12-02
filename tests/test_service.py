@@ -82,12 +82,14 @@ def test_policy_route_serves_the_saved_q_table(monkeypatch, tmp_path) -> None:
     policy_file.write_text(
         json.dumps(
             {
-                "format": "q_table_v1",
+                "format": "q_table_v2",
                 "budget_eur": 80_000_000.0,
                 "budget_bin_eur": 5_000_000,
                 "actions": ["bid", "pass"],
                 "holes": ["FWD"],
-                "entries": {"FWD|5||bid": 12.0, "FWD|5||pass": 1.0},
+                "score_bins": 3,
+                "score_edges": {},
+                "entries": {"FWD|5||-1|bid": 12.0, "FWD|5||-1|pass": 1.0},
             }
         ),
         encoding="utf-8",
@@ -95,6 +97,7 @@ def test_policy_route_serves_the_saved_q_table(monkeypatch, tmp_path) -> None:
     mapping = {"scores": scores_file, "policy": policy_file}
     monkeypatch.setattr("service.deps.artifact_path", lambda name: mapping[name])
     monkeypatch.setattr("src.policy.bid.artifact_path", lambda name: mapping[name])
+    monkeypatch.setattr("src.policy.bid._lookup_p_undervalued", lambda player_id: None)
 
     bid_resp = client.post(
         "/v1/policy/bid",

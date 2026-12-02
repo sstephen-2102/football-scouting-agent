@@ -145,14 +145,14 @@ greedy_spend(candidates, budget_eur, n_starters=11) -> dict
 compare_mip_vs_greedy(mip, greedy) -> dict
 export_squad(club_id=None, season=None, budget_eur=None) -> Path
 
-mdp_state(position_hole, remaining_budget_eur, archetype_mix=None) -> object
+mdp_state(position_hole, remaining_budget_eur, archetype_mix=None, score_bin=-1) -> tuple
 reward_if_signed(player_row) -> float
 epsilon_greedy(q_values, state, epsilon, random_state=42) -> str
 ucb_action(counts, q_values, state, exploration=2.0) -> str
 q_learning_update(q_table, state, action, reward, next_state, alpha=0.1, gamma=0.9) -> dict
-greedy_by_undervalued(shortlist, remaining_budget_eur) -> str
-simulate_transfer_window(shortlist, budget_eur, method, n_episodes=200) -> dict
+greedy_by_undervalued(shortlist, remaining_budget_eur, rank_by=None) -> str
+simulate_transfer_window(shortlist, budget_eur, method, n_episodes=200, random_state=42, q_table=None, hole="FWD", score_edges=None) -> dict
 compare_policies(results: dict[str, dict]) -> pd.DataFrame
-decide_bid(player_id, remaining_budget_eur, position_hole, q_table=None) -> dict
+decide_bid(player_id, remaining_budget_eur, position_hole, q_table=None, score_edges=None, p_undervalued=None) -> dict
 export_policy() -> Path
 ```

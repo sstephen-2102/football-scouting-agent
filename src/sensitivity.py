@@ -48,16 +48,22 @@ def run_budget_sensitivity(
         greedy = greedy_spend(candidates, budget)
         feasible = mip["status"] == "optimal"
         mip_quality = float(mip["quality"]) if feasible else float("nan")
+        greedy_quality = float(greedy["quality"])
+        greedy_n = len(greedy["player_ids"])
         rows.append(
             {
                 "budget_eur": float(budget),
                 "mip_status": mip["status"],
+                "mip_n_players": len(mip["player_ids"]),
                 "mip_quality": mip_quality,
                 "mip_spend": float(mip["spend"]) if feasible else float("nan"),
                 "greedy_status": greedy["status"],
-                "greedy_quality": float(greedy["quality"]),
+                "greedy_n_players": greedy_n,
+                "greedy_quality": greedy_quality,
                 "greedy_spend": float(greedy["spend"]),
-                "quality_gap": mip_quality - float(greedy["quality"]) if feasible else float("nan"),
+                # The two squads are only like-for-like when greedy also fills all 11 starters.
+                "comparable": bool(feasible and greedy_n == 11),
+                "quality_gap": mip_quality - greedy_quality if feasible else float("nan"),
                 "min_feasible_budget_eur": float(min_budget) if min_budget is not None else float("nan"),
             }
         )
@@ -65,16 +71,19 @@ def run_budget_sensitivity(
 
 
 def _plot_budget(frame: pd.DataFrame, path: Path) -> None:
-    fig, ax = plt.subplots(figsize=(7, 3.8))
-    ax.plot(frame["budget_eur"] / 1e6, frame["mip_quality"], marker="o", label="MIP (optimal)")
-    ax.plot(frame["budget_eur"] / 1e6, frame["greedy_quality"], marker="s", label="Greedy")
+    fig, ax = plt.subplots(figsize=(7.5, 4.0))
+    budget = frame["budget_eur"] / 1e6
+    ax.plot(budget, frame["mip_quality"], marker="o", label="MIP (full XI)")
+    ax.plot(budget, frame["greedy_quality"], marker="s", linestyle="--", label="Greedy (players bought shown)")
+    for x, y, n in zip(budget, frame["greedy_quality"], frame["greedy_n_players"], strict=True):
+        ax.annotate(f"{int(n)}/11", (x, y), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=7)
     min_budget = frame["min_feasible_budget_eur"].dropna()
     if not min_budget.empty:
-        ax.axvline(min_budget.iloc[0] / 1e6, color="grey", linestyle="--", label="min feasible XI")
+        ax.axvline(min_budget.iloc[0] / 1e6, color="grey", linestyle=":", label="min feasible XI")
     ax.set_xlabel("Budget B (€M)")
     ax.set_ylabel("Squad quality (sum pred_value)")
-    ax.set_title("Squad quality vs budget")
-    ax.legend()
+    ax.set_title("Squad quality vs budget (greedy runs out of money before 11)")
+    ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     plt.close(fig)

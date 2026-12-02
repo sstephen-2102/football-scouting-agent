@@ -1,0 +1,93 @@
+{
+  "club_id": null,
+  "season": null,
+  "budget_eur": 356000000.0,
+  "budget_source": "min_feasible_xi (cheapest legal XI on shortlist)",
+  "shortlist_size": 33,
+  "shortlist_player_ids": [
+    554903,
+    598577,
+    288230,
+    937958,
+    566723,
+    445939,
+    342229,
+    413039,
+    411295,
+    708265,
+    503743,
+    709726,
+    607223,
+    568177,
+    566931,
+    503160,
+    581678,
+    948294,
+    429014,
+    580195,
+    910905,
+    707274,
+    578391,
+    469050,
+    398073,
+    691892,
+    614258,
+    730861,
+    413507,
+    660860,
+    565093,
+    338670,
+    432298
+  ],
+  "cost_rule": "cost = prev_value_eur (last valuation on or before the cutoff; pred_value where missing). An ask proxy, not a real bid.",
+  "shortlist_quotas": {
+    "GK": 3,
+    "DEF": 10,
+    "MID": 10,
+    "FWD": 10
+  },
+  "n_starters": 11,
+  "position_minima": {
+    "GK": 1,
+    "DEF": 4,
+    "MID": 3,
+    "FWD": 3
+  },
+  "mip": {
+    "status": "optimal",
+    "player_ids": [
+      413039,
+      432298,
+      503160,
+      554903,
+      607223,
+      660860,
+      691892,
+      707274,
+      708265,
+      910905,
+      948294
+    ],
+    "spend": 356000000.0,
+    "quality": 550231348.9717796
+  },
+  "greedy": {
+    "status": "partial",
+    "player_ids": [
+      288230,
+      445939,
+      554903,
+      598577
+    ],
+    "spend": 350000000.0,
+    "quality": 394339305.02409095
+  },
+  "comparison": {
+    "mip_quality": 550231348.9717796,
+    "greedy_quality": 394339305.02409095,
+    "mip_spend": 356000000.0,
+    "greedy_spend": 350000000.0,
+    "quality_gap": 155892043.94768864,
+    "figure_path": "/Users/sanjayvarghese/Cursor Projects/MS_AAI/AAI-501/football-scouting-agent/outputs/figures/mip_vs_greedy.png"
+  }
+}
