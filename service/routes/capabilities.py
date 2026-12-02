@@ -120,20 +120,20 @@ def decide_bid(body: BidRequest) -> BidResponse:
 
 @router.get("/archetypes/figure", include_in_schema=False)
 def archetype_figure() -> FileResponse:
-    return _member_a_figure("archetypes", "archetype_profiles.png")
+    return _artifact_figure("archetypes", "archetype_profiles.png")
 
 
 @router.get("/forecast/figure", include_in_schema=False)
 def forecast_figure() -> FileResponse:
-    return _member_a_figure("forecast", "stl_decompose.png")
+    return _artifact_figure("forecast", "stl_decompose.png")
 
 
 @router.get("/forecast/comparison-figure", include_in_schema=False)
 def forecast_comparison_figure() -> FileResponse:
-    return _member_a_figure("forecast", "forecast_comparison.png")
+    return _artifact_figure("forecast", "forecast_comparison.png")
 
 
-def _member_a_figure(artifact: str, filename: str) -> FileResponse:
+def _artifact_figure(artifact: str, filename: str) -> FileResponse:
     require_artifact(artifact)
     path = artifact_path(artifact).parent.parent / "figures" / filename
     if not path.is_file():
@@ -141,3 +141,50 @@ def _member_a_figure(artifact: str, filename: str) -> FileResponse:
             status_code=503, detail="The figure has not been exported yet."
         )
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/simplex")
+def simplex_demo() -> dict[str, Any]:
+    """The saved Simplex teaching demo (problem, optimum and tableau history)."""
+    require_artifact("simplex")
+    try:
+        payload = json.loads(artifact_path("simplex").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Unreadable Simplex export; rerun python -m src.pipeline simplex-demo.",
+        ) from error
+    return {**payload, "status": "ok", "solver_status": payload.get("status")}
+
+
+@router.get("/sensitivity")
+def sensitivity() -> dict[str, Any]:
+    """Saved budget and XI node-cap sweeps. The cap sweep is optional until it has been run."""
+    require_artifact("sensitivity")
+    root = artifact_path("sensitivity").parent
+    try:
+        budget = pd.read_csv(artifact_path("sensitivity"))
+        caps_path = root / "xi_cap_sensitivity.csv"
+        caps = pd.read_csv(caps_path) if caps_path.is_file() else None
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Unreadable sensitivity export; rerun python -m src.pipeline sensitivity.",
+        ) from error
+    return {
+        "status": "ok",
+        "budget": json.loads(budget.to_json(orient="records")),
+        "caps": json.loads(caps.to_json(orient="records")) if caps is not None else [],
+        "budget_figure_url": "/v1/sensitivity/budget-figure",
+        "cap_figure_url": "/v1/sensitivity/cap-figure",
+    }
+
+
+@router.get("/sensitivity/budget-figure", include_in_schema=False)
+def sensitivity_budget_figure() -> FileResponse:
+    return _artifact_figure("sensitivity", "budget_sensitivity.png")
+
+
+@router.get("/sensitivity/cap-figure", include_in_schema=False)
+def sensitivity_cap_figure() -> FileResponse:
+    return _artifact_figure("sensitivity", "xi_cap_sensitivity.png")

@@ -36,7 +36,7 @@ python -m src.pipeline status
 streamlit run streamlit_app.py
 ```
 
-Share **Streamlit** with the instructor (http://127.0.0.1:8501). Pages: Dashboard, Agent, Data Freeze, Archetype Lab, Forecast Lab, Experiment Board, Player Scores, Search Lab, Squad Builder, Bid Policy, Simplex Lab, Sensitivity. The FastAPI lab at `/` has the same pages except Simplex Lab and Sensitivity. Missing artifacts show the owner and the pipeline command.
+Share **Streamlit** with the instructor (http://127.0.0.1:8501). Pages: Dashboard, Agent, Data Freeze, Archetype Lab, Forecast Lab, Experiment Board, Player Scores, Search Lab, Squad Builder, Bid Policy, Simplex Lab, Sensitivity. The FastAPI lab at `/` has the same pages. Missing artifacts show the owner and the pipeline command.
 
 Product API (optional):
 

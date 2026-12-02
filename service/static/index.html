@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Football Scouting Agent</title>
-  <link rel="stylesheet" href="/static/app.css?v=2">
+  <link rel="stylesheet" href="/static/app.css?v=3">
 </head>
 <body>
   <div class="shell">
@@ -35,6 +35,8 @@
           <a href="#/search" data-page="search">Search Lab</a>
           <a href="#/squad" data-page="squad">Squad Builder</a>
           <a href="#/policy" data-page="policy">Bid Policy</a>
+          <a href="#/simplex" data-page="simplex">Simplex Lab</a>
+          <a href="#/sensitivity" data-page="sensitivity">Sensitivity</a>
         </div>
       </nav>
       <p style="color:#8aa396;font-size:0.78rem;margin:1.5rem 0.4rem 0;">
@@ -167,15 +169,64 @@
           <label>Remaining budget EUR <input name="remaining_budget_eur" type="number" min="0" value="80000000" required></label>
           <label>Position hole
             <select name="position_hole">
-              <option>ST</option><option>CM</option><option>CB</option><option>GK</option><option>RW</option><option>LW</option>
+              <option>FWD</option><option>MID</option><option>DEF</option><option>GK</option>
             </select>
           </label>
           <button type="submit">Decide bid/pass</button>
         </form>
         <div id="policy-result"></div>
       </section>
+
+      <section class="page" id="page-simplex">
+        <h1>Simplex Lab</h1>
+        <p class="lede">Member C. A hand-written Simplex on a tiny budget split. Teaching demo, not the squad optimiser.</p>
+        <div id="simplex-status"></div>
+        <div id="simplex-body" hidden>
+          <div class="metrics" id="simplex-metrics"></div>
+          <div class="card">
+            <h2 id="simplex-story"></h2>
+            <p id="simplex-objective"></p>
+            <ul id="simplex-constraints"></ul>
+            <p id="simplex-optimum"></p>
+          </div>
+          <div class="card" style="margin-top:0.9rem">
+            <h2>Tableau</h2>
+            <label>Step (0 = start, last = optimal) <input id="simplex-step" type="range" min="0" max="0" value="0"> <span id="simplex-step-label">0</span></label>
+            <table><thead id="simplex-head"></thead><tbody id="simplex-rows"></tbody></table>
+            <p id="simplex-hint"></p>
+          </div>
+        </div>
+        <div class="note"><h3>Methodology notes</h3><ul>
+          <li>This is a synthetic two-variable problem so each pivot can be followed by hand.</li>
+          <li>The real squad allocation is an integer program (Squad Builder), solved with CBC, not Simplex alone.</li>
+        </ul></div>
+      </section>
+
+      <section class="page" id="page-sensitivity">
+        <h1>Sensitivity</h1>
+        <p class="lede">Member C. Do the squad and XI conclusions survive a different budget or node cap?</p>
+        <div id="sensitivity-status"></div>
+        <div id="sensitivity-body" hidden>
+          <div class="metrics" id="sensitivity-metrics"></div>
+          <div class="card">
+            <h2>Squad quality vs budget</h2>
+            <img id="sensitivity-budget-figure" alt="MIP vs greedy squad quality across budgets">
+            <table><thead id="sensitivity-budget-head"></thead><tbody id="sensitivity-budget-rows"></tbody></table>
+          </div>
+          <div class="card" style="margin-top:0.9rem">
+            <h2>XI search vs node cap</h2>
+            <img id="sensitivity-cap-figure" alt="BFS and A* quality as the expansion cap grows">
+            <table><thead id="sensitivity-cap-head"></thead><tbody id="sensitivity-cap-rows"></tbody></table>
+          </div>
+        </div>
+        <div class="note"><h3>Methodology notes</h3><ul>
+          <li>Below the cheapest legal XI the MIP is infeasible, so there is no quality to compare. Greedy still returns a partial squad, so its numbers are kept and labelled with players bought.</li>
+          <li>Rows with <code>comparable</code> false compare a full XI with a partial squad.</li>
+          <li>Every XI search hits its node cap, so BFS versus A* is compared at the cap, not at convergence.</li>
+        </ul></div>
+      </section>
     </main>
   </div>
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

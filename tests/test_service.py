@@ -59,6 +59,8 @@ def test_index_page_is_served() -> None:
         b"Search Lab",
         b"Squad Builder",
         b"Bid Policy",
+        b"Simplex Lab",
+        b"Sensitivity",
     ):
         assert label in response.content
 
@@ -105,3 +107,73 @@ def test_policy_route_serves_the_saved_q_table(monkeypatch, tmp_path) -> None:
     )
     assert bid_resp.status_code == 200
     assert bid_resp.json()["action"] == "bid"
+
+
+def test_bid_form_offers_only_trained_holes() -> None:
+    page = client.get("/").text
+    form = page[page.index('id="policy-form"'): page.index('id="policy-result"')]
+    for hole in ("FWD", "MID", "DEF", "GK"):
+        assert f"<option>{hole}</option>" in form
+    for stale in ("ST", "CM", "CB", "RW", "LW"):
+        assert f"<option>{stale}</option>" not in form
+
+
+def _point_artifacts_at(monkeypatch, mapping) -> None:
+    lookup = lambda name: mapping[name]  # noqa: E731
+    monkeypatch.setattr("service.deps.artifact_path", lookup)
+    monkeypatch.setattr("service.routes.capabilities.artifact_path", lookup)
+
+
+def test_simplex_and_sensitivity_routes_are_503_until_exported(monkeypatch, tmp_path) -> None:
+    _point_artifacts_at(
+        monkeypatch,
+        {"simplex": tmp_path / "optimize" / "none.json", "sensitivity": tmp_path / "sensitivity" / "none.csv"},
+    )
+    for path, artifact in (("/v1/simplex", "simplex"), ("/v1/sensitivity", "sensitivity")):
+        response = client.get(path)
+        assert response.status_code == 503
+        assert response.json()["detail"]["artifact"] == artifact
+        assert response.json()["detail"]["owner"] == "member_c"
+
+
+def test_simplex_route_returns_the_saved_demo(monkeypatch, tmp_path) -> None:
+    import json
+
+    demo = {"status": "optimal", "x": [2.0, 2.0], "objective_value": 10.0, "pivots": 2, "tableau_history": [[[1.0]]]}
+    path = tmp_path / "optimize" / "simplex_demo.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(demo), encoding="utf-8")
+    _point_artifacts_at(monkeypatch, {"simplex": path})
+    body = client.get("/v1/simplex").json()
+    assert body["status"] == "ok" and body["solver_status"] == "optimal"
+    assert body["pivots"] == 2 and body["x"] == [2.0, 2.0]
+
+
+def test_sensitivity_route_returns_both_sweeps_with_nulls_for_gaps(monkeypatch, tmp_path) -> None:
+    import pandas as pd
+
+    root = tmp_path / "sensitivity"
+    root.mkdir()
+    budget = pd.DataFrame(
+        {
+            "budget_eur": [200e6, 400e6],
+            "mip_status": ["infeasible", "optimal"],
+            "mip_n_players": [0, 11],
+            "mip_quality": [float("nan"), 587e6],
+            "greedy_n_players": [3, 5],
+            "greedy_quality": [237e6, 452e6],
+            "comparable": [False, False],
+            "quality_gap": [float("nan"), 135e6],
+            "min_feasible_budget_eur": [356e6, 356e6],
+        }
+    )
+    budget.to_csv(root / "budget_sensitivity.csv", index=False)
+    (tmp_path / "figures").mkdir()
+    (tmp_path / "figures" / "budget_sensitivity.png").write_bytes(b"\x89PNG")
+    _point_artifacts_at(monkeypatch, {"sensitivity": root / "budget_sensitivity.csv"})
+
+    body = client.get("/v1/sensitivity").json()
+    assert body["budget"][0]["mip_quality"] is None and body["budget"][1]["quality_gap"] == 135e6
+    assert body["caps"] == []  # the cap sweep is optional until it has been run
+    assert client.get("/v1/sensitivity/budget-figure").status_code == 200
+    assert client.get("/v1/sensitivity/cap-figure").status_code == 503

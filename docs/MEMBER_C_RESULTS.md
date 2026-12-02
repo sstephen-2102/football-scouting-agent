@@ -69,7 +69,7 @@ Sanjay Varghese Stephen owned and implemented:
 - Hand Simplex and the teaching LP export (`src/optimize/simplex.py`).
 - Squad MIP with PuLP/CBC, greedy baseline, budget sweep (`src/optimize/squad.py`, `src/sensitivity.py`).
 - Bid MDP with score-binned state, ε-greedy, UCB, Q-learning, greedy baseline, `decide_bid` (`src/policy/bid.py`).
-- HTTP routes `POST /v1/search/xi`, `POST /v1/squad/allocate`, `POST /v1/policy/bid` and the Streamlit pages Search Lab, Squad Builder, Bid Policy, Simplex Lab and Sensitivity.
+- HTTP routes `POST /v1/search/xi`, `POST /v1/squad/allocate`, `POST /v1/policy/bid`, `GET /v1/simplex`, `GET /v1/sensitivity`, and the Search Lab, Squad Builder, Bid Policy, Simplex Lab and Sensitivity pages in both Streamlit and the FastAPI web lab.
 - Reviewed Member B's C1 undervalued-classifier PR and aligned the bid-policy label direction and reward sign with it.
 - README glue. Slide master and recording logistics are still to do (per the plan).
 

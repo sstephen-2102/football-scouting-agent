@@ -6,6 +6,8 @@ const ARTIFACT_FOR_PAGE = {
   search: "search",
   squad: "squad",
   policy: "policy",
+  simplex: "simplex",
+  sensitivity: "sensitivity",
 };
 
 const cache = {};
@@ -162,6 +164,118 @@ function parseIds(raw) {
     .filter((item) => Number.isInteger(item) && item > 0);
 }
 
+function metricCards(rows) {
+  return rows
+    .map(
+      ([label, value]) =>
+        `<div class="metric"><div class="label">${escapeHtml(label)}</div>` +
+        `<div class="value">${escapeHtml(value)}</div></div>`,
+    )
+    .join("");
+}
+
+function tableHtml(columns, rows) {
+  const head = `<tr>${columns.map((name) => `<th>${escapeHtml(name)}</th>`).join("")}</tr>`;
+  const body = rows
+    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+    .join("");
+  return { head, body };
+}
+
+function millions(value, digits = 1) {
+  return value === null || value === undefined ? "-" : (value / 1e6).toFixed(digits);
+}
+
+function showNotReady(page, response) {
+  document.getElementById(`${page}-body`).hidden = true;
+  if (response.status === 503) {
+    document.getElementById(`${page}-status`).innerHTML = notReadyCard(detail(response.body));
+  } else {
+    document.getElementById(`${page}-status`).innerHTML = resultCard("Error", response.body);
+  }
+}
+
+async function renderSimplex() {
+  const response = await api("/v1/simplex");
+  if (!response.ok) return showNotReady("simplex", response);
+  const demo = response.body;
+  const names = demo.variables;
+  document.getElementById("simplex-body").hidden = false;
+  document.getElementById("simplex-metrics").innerHTML = metricCards([
+    ["Status", demo.solver_status],
+    ["Objective value", Number(demo.objective_value).toFixed(2)],
+    ["Pivots", demo.pivots],
+  ]);
+  const term = (coefs) =>
+    coefs
+      .map((coef, index) => (coef ? `${coef}·${names[index]}` : null))
+      .filter(Boolean)
+      .join(" + ");
+  document.getElementById("simplex-story").textContent = demo.story;
+  document.getElementById("simplex-objective").textContent = `Maximise ${term(demo.objective)}, subject to:`;
+  document.getElementById("simplex-constraints").innerHTML = demo.constraints
+    .map((row) => `<li>${escapeHtml(term(row.coefficients))} ≤ ${escapeHtml(row.rhs)} (${escapeHtml(row.label)})</li>`)
+    .join("");
+  document.getElementById("simplex-optimum").textContent =
+    "Optimum: " + names.map((name, index) => `${name} = ${demo.x[index]}`).join(", ");
+
+  const history = demo.tableau_history;
+  const slacks = Array.from({ length: history[0][0].length - names.length - 1 }, (_, i) => `s${i + 1}`);
+  const columns = ["", ...names, ...slacks, "RHS"];
+  const labels = [...demo.constraints.map((row) => row.label), "objective row (z)"];
+  const slider = document.getElementById("simplex-step");
+  slider.max = history.length - 1;
+  const draw = () => {
+    const step = Number(slider.value);
+    document.getElementById("simplex-step-label").textContent = step;
+    const rows = history[step].map((row, index) => [labels[index], ...row.map((v) => Number(v).toFixed(2))]);
+    const table = tableHtml(columns, rows);
+    document.getElementById("simplex-head").innerHTML = table.head;
+    document.getElementById("simplex-rows").innerHTML = table.body;
+    document.getElementById("simplex-hint").textContent =
+      step < history.length - 1
+        ? "A negative value in the objective row means that column can still raise the objective."
+        : "No negative values left in the objective row, so this tableau is optimal.";
+  };
+  slider.oninput = draw;
+  draw();
+}
+
+async function renderSensitivity() {
+  const response = await api("/v1/sensitivity");
+  if (!response.ok) return showNotReady("sensitivity", response);
+  const { budget, caps, budget_figure_url: budgetFigure, cap_figure_url: capFigure } = response.body;
+  document.getElementById("sensitivity-body").hidden = false;
+  const minimum = budget.map((row) => row.min_feasible_budget_eur).find((v) => v !== null);
+  const feasible = budget.filter((row) => row.mip_status === "optimal").length;
+  const mostBought = Math.max(...budget.map((row) => row.greedy_n_players));
+  document.getElementById("sensitivity-metrics").innerHTML = metricCards([
+    ["Cheapest legal XI", minimum === undefined ? "n/a" : `€${millions(minimum)}M`],
+    ["Budgets with a feasible MIP", `${feasible} / ${budget.length}`],
+    ["Most players greedy bought", `${mostBought} / 11`],
+  ]);
+  document.getElementById("sensitivity-budget-figure").src = budgetFigure;
+  const budgetTable = tableHtml(
+    ["Budget (€M)", "MIP status", "MIP players", "MIP quality (€M)", "Greedy players", "Greedy quality (€M)", "Comparable", "Gap (€M)"],
+    budget.map((row) => [
+      millions(row.budget_eur, 0), row.mip_status, row.mip_n_players, millions(row.mip_quality),
+      row.greedy_n_players, millions(row.greedy_quality), row.comparable ? "yes" : "no", millions(row.quality_gap),
+    ]),
+  );
+  document.getElementById("sensitivity-budget-head").innerHTML = budgetTable.head;
+  document.getElementById("sensitivity-budget-rows").innerHTML = budgetTable.body;
+
+  const capImage = document.getElementById("sensitivity-cap-figure");
+  capImage.hidden = caps.length === 0;
+  if (caps.length) capImage.src = capFigure;
+  const capTable = tableHtml(
+    ["Node cap", "BFS quality (€M)", "BFS hit cap", "A* quality (€M)", "A* hit cap"],
+    caps.map((row) => [row.expansion_cap, millions(row.bfs_quality), row.bfs_hit_cap ? "yes" : "no", millions(row.astar_quality), row.astar_hit_cap ? "yes" : "no"]),
+  );
+  document.getElementById("sensitivity-cap-head").innerHTML = capTable.head;
+  document.getElementById("sensitivity-cap-rows").innerHTML = capTable.body;
+}
+
 function wireForms() {
   document.getElementById("scores-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -239,6 +353,8 @@ async function render() {
   renderAgent(core);
   renderData(core);
   Object.keys(ARTIFACT_FOR_PAGE).forEach((name) => artifactBanner(name, core));
+  if (page === "simplex") await renderSimplex();
+  if (page === "sensitivity") await renderSensitivity();
 }
 
 window.addEventListener("hashchange", render);
