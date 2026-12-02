@@ -16,6 +16,8 @@ from app.pages import (
     policy,
     scores,
     search,
+    sensitivity,
+    simplex,
     squad,
 )
 
@@ -37,6 +39,8 @@ PAGES = {
         (search, "Search Lab"),
         (squad, "Squad Builder"),
         (policy, "Bid Policy"),
+        (simplex, "Simplex Lab"),
+        (sensitivity, "Sensitivity"),
     ],
 }
 

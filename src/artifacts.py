@@ -42,6 +42,16 @@ ARTIFACTS: dict[str, dict[str, str]] = {
         "owner": "member_c",
         "producer": "python -m src.pipeline policy",
     },
+    "simplex": {
+        "path": "optimize/simplex_demo.json",
+        "owner": "member_c",
+        "producer": "python -m src.pipeline simplex-demo",
+    },
+    "sensitivity": {
+        "path": "sensitivity/budget_sensitivity.csv",
+        "owner": "member_c",
+        "producer": "python -m src.pipeline sensitivity",
+    },
 }
 
 

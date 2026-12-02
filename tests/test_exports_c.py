@@ -338,3 +338,25 @@ def test_cap_sweep_reports_both_searches_at_each_cap(workspace) -> None:
     assert list(frame["expansion_cap"]) == [50, 500]
     assert {"bfs_quality", "astar_quality", "bfs_hit_cap", "astar_hit_cap"} <= set(frame.columns)
     assert (frame["astar_nodes"] <= frame["expansion_cap"]).all()
+
+
+def test_simplex_demo_counts_pivots_not_tableaux(tmp_path, monkeypatch) -> None:
+    import json
+
+    import importlib
+
+    simplex_module = importlib.import_module("src.optimize.simplex")
+
+    monkeypatch.setattr(simplex_module, "OUTPUTS", tmp_path)
+    payload = json.loads(simplex_module.export_simplex_demo().read_text(encoding="utf-8"))
+    assert payload["status"] == "optimal"
+    assert payload["x"] == [2.0, 2.0] and payload["objective_value"] == 10.0
+    assert len(payload["tableau_history"]) == payload["pivots"] + 1
+    assert payload["pivots"] == 2
+
+
+def test_repo_relative_keeps_artifacts_machine_independent(tmp_path) -> None:
+    from src.common.config import OUTPUTS, repo_relative
+
+    assert repo_relative(OUTPUTS / "figures" / "a.png") == "outputs/figures/a.png"
+    assert repo_relative(tmp_path / "a.png") == str(tmp_path / "a.png")

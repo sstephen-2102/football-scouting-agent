@@ -88,6 +88,6 @@
     "mip_spend": 356000000.0,
     "greedy_spend": 350000000.0,
     "quality_gap": 155892043.94768864,
-    "figure_path": "/Users/sanjayvarghese/Cursor Projects/MS_AAI/AAI-501/football-scouting-agent/outputs/figures/mip_vs_greedy.png"
+    "figure_path": "outputs/figures/mip_vs_greedy.png"
   }
 }

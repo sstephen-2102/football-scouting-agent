@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import pulp
 
-from src.common.config import OUTPUTS, POSITION_MINIMA
+from src.common.config import OUTPUTS, POSITION_MINIMA, repo_relative
 from src.common.exceptions import InvalidParameterError
 from src.common.scored_players import (
     SHORTLIST_PER_GROUP,
@@ -332,4 +332,5 @@ def run_squad(
             k: v for k, v in comparison.items() if k not in {"mip_player_ids", "greedy_player_ids"}
         },
     }
+    manifest["comparison"]["figure_path"] = repo_relative(manifest["comparison"]["figure_path"])
     return table, manifest

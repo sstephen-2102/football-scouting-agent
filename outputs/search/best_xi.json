@@ -79,6 +79,6 @@
     "informed_nodes": 5000,
     "informed_minus_uninformed": 277837026.41185683,
     "nodes_ratio": 1.0,
-    "figure_path": "/Users/sanjayvarghese/Cursor Projects/MS_AAI/AAI-501/football-scouting-agent/outputs/figures/search_nodes_vs_quality.png"
+    "figure_path": "outputs/figures/search_nodes_vs_quality.png"
   }
 }

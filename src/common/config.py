@@ -6,6 +6,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_RAW = PROJECT_ROOT / "data" / "raw"
 OUTPUTS = PROJECT_ROOT / "outputs"
 
+
+def repo_relative(path: Path | str) -> str:
+    """Path as stored in artifacts: relative to the repo root so it works on any machine."""
+    resolved = Path(path)
+    try:
+        return resolved.relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return str(resolved)
+
 KAGGLE_DATASET = "davidcariboo/player-scores"
 SNAPSHOT_DATE = "2026-07-06"
 

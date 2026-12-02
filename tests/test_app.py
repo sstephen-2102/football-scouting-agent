@@ -17,11 +17,15 @@ def test_navigation_covers_the_labs() -> None:
         "Search Lab",
         "Squad Builder",
         "Bid Policy",
+        "Simplex Lab",
+        "Sensitivity",
     ]
 
 
 def test_artifact_status_feeds_the_dashboard() -> None:
     rows = status_table()
     names = {row["artifact"] for row in rows}
-    assert names >= {"archetypes", "forecast", "scores", "search", "squad", "policy"}
+    assert names >= {
+        "archetypes", "forecast", "scores", "search", "squad", "policy", "simplex", "sensitivity",
+    }
     assert "python -m src.pipeline cluster" in missing_message("archetypes")

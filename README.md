@@ -36,7 +36,7 @@ python -m src.pipeline status
 streamlit run streamlit_app.py
 ```
 
-Share **Streamlit** with the instructor (http://127.0.0.1:8501). Same pages as the FastAPI lab: Dashboard, Agent, Data Freeze, Archetype Lab, Forecast Lab, Experiment Board, Player Scores, Search Lab, Squad Builder, Bid Policy. Missing artifacts show the owner and the pipeline command.
+Share **Streamlit** with the instructor (http://127.0.0.1:8501). Pages: Dashboard, Agent, Data Freeze, Archetype Lab, Forecast Lab, Experiment Board, Player Scores, Search Lab, Squad Builder, Bid Policy, Simplex Lab, Sensitivity. The FastAPI lab at `/` has the same pages except Simplex Lab and Sensitivity. Missing artifacts show the owner and the pipeline command.
 
 Product API (optional):
 
@@ -105,7 +105,23 @@ Missing artifacts return **503** with `owner` and the producer command.
 | Member B | Binish Hamdani | Value models, sequence net, `GET /v1/scores/{id}` |
 | Member C | Sanjay Varghese Stephen | XI search, MIP, policy, remaining POST routes, service wiring |
 
+## Member C pipeline (search, squad, policy)
+
+Needs the scores from Member B (`python -m src.pipeline score`). Then:
+
+```text
+python -m src.pipeline search-xi      # outputs/search/best_xi.json
+python -m src.pipeline allocate       # outputs/optimize/squad.csv, allocation_manifest.json
+python -m src.pipeline policy         # outputs/policy/q_table.json, policy_comparison.csv
+python -m src.pipeline simplex-demo   # outputs/optimize/simplex_demo.json
+python -m src.pipeline sensitivity    # outputs/sensitivity/*.csv (the XI cap sweep takes a couple of minutes)
+```
+
+Results, limits and the contribution appendix are in [`docs/MEMBER_C_RESULTS.md`](docs/MEMBER_C_RESULTS.md).
+
 ## Documents
+
+- [`docs/MEMBER_C_RESULTS.md`](docs/MEMBER_C_RESULTS.md)
 
 - [`docs/REQUIREMENTS_AND_IMPLEMENTATION_PLAN.md`](docs/REQUIREMENTS_AND_IMPLEMENTATION_PLAN.md)
 - [`docs/IMPLEMENTATION_DEFINITIONS.md`](docs/IMPLEMENTATION_DEFINITIONS.md)

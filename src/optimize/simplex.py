@@ -163,7 +163,7 @@ def export_simplex_demo() -> Path:
         "status": result["status"],
         "x": result["x"],
         "objective_value": result["objective_value"],
-        "pivots": len(result["tableau_history"]),
+        "pivots": max(len(result["tableau_history"]) - 1, 0),  # first snapshot is the start tableau
         "tableau_history": result["tableau_history"],
     }
     path = OUTPUTS / "optimize" / "simplex_demo.json"

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from app.components.results import artifact_gate, show_warnings
 from src.artifacts import artifact_path
+from src.common.config import PROJECT_ROOT
 from src.common.exceptions import InvalidParameterError, NotBuiltError
 from src.search.xi import export_best_xi
 
@@ -48,7 +48,7 @@ def render() -> None:
                 hide_index=True,
             )
 
-        fig_path = Path(comparison.get("figure_path", ""))
+        fig_path = PROJECT_ROOT / comparison.get("figure_path", "")
         if fig_path.is_file():
             st.image(str(fig_path), caption="Uninformed (BFS) vs Informed (A*) search")
 

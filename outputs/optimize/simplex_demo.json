@@ -40,7 +40,7 @@
     2.0
   ],
   "objective_value": 10.0,
-  "pivots": 3,
+  "pivots": 2,
   "tableau_history": [
     [
       [

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from app.components.results import artifact_gate, show_warnings
 from src.artifacts import artifact_path
+from src.common.config import PROJECT_ROOT
 from src.common.exceptions import InvalidParameterError, NotBuiltError
 from src.optimize.squad import export_squad
 
@@ -49,7 +49,7 @@ def render() -> None:
                 f"€{comparison.get('quality_gap', 0.0) / 1e6:.2f}M",
             )
 
-            fig_path = Path(comparison.get("figure_path", ""))
+            fig_path = PROJECT_ROOT / comparison.get("figure_path", "")
             if fig_path.is_file():
                 st.image(str(fig_path), caption="MIP vs Greedy squad quality and spend")
 
@@ -69,4 +69,11 @@ def render() -> None:
             except (NotBuiltError, InvalidParameterError, FileNotFoundError) as exc:
                 st.warning(str(exc))
 
-    show_warnings(["Same *B* for MIP and greedy. Negative results stay in scope."])
+    show_warnings(
+        [
+            "Same *B* for MIP and greedy. Negative results stay in scope.",
+            "Greedy often buys only a few stars before the money runs out, so the quality gap compares "
+            "a full XI with a partial squad. Read the players-bought counts next to it. "
+            "The Sensitivity page shows this across budgets.",
+        ]
+    )

@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from src.common.config import OUTPUTS, RANDOM_STATE, XI_SLOTS
+from src.common.config import OUTPUTS, RANDOM_STATE, XI_SLOTS, repo_relative
 from src.common.exceptions import InvalidParameterError
 from src.common.scored_players import load_scored_players, top_per_slot
 from src.search.positions import player_legal_for_slot
@@ -434,6 +434,7 @@ def run_best_xi(
     bfs = uninformed_search(state, players, scores, algorithm="bfs", expansion_cap=XI_EXPANSION_CAP)
     astar = informed_search(state, players, scores, algorithm="astar", expansion_cap=XI_EXPANSION_CAP)
     comparison = compare_search(bfs, astar)
+    comparison["figure_path"] = repo_relative(comparison["figure_path"])
 
     return {
         "club_id": club_id,
