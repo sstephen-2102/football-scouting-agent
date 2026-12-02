@@ -1,0 +1,79 @@
+"""Member B — the experiment report on a toy table (validation split only)."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.common.exceptions import InvalidParameterError
+from src.modeling.report import build_experiment_report, write_experiment_report
+from src.modeling.value import add_position_dummies, ridge_feature_columns
+
+
+def _toy_experiment_table(rows: int = 150) -> pd.DataFrame:
+    rng = np.random.default_rng(3)
+    table = pd.DataFrame(
+        {
+            "player_id": np.arange(rows),
+            "season": 2018 + np.arange(rows) % 5,
+            "split": ["train"] * 90 + ["val"] * 30 + ["test"] * 30,
+            "position": rng.choice(["Attack", "Defender", "Midfield"], size=rows),
+            "minutes": rng.uniform(500, 3000, rows),
+            "goals_per90": rng.uniform(0, 1, rows),
+            "assists_per90": rng.uniform(0, 1, rows),
+            "yellow_per90": rng.uniform(0, 0.5, rows),
+            "red_per90": rng.uniform(0, 0.1, rows),
+            "age": rng.uniform(18, 36, rows),
+            "height_in_cm": rng.uniform(165, 200, rows),
+            "n_appearances": rng.integers(10, 38, rows),
+            "prev_value_eur": rng.uniform(1e6, 2e7, rows),
+        }
+    )
+    table["log_next_value"] = np.log1p(table["prev_value_eur"]) + rng.normal(0, 0.8, rows)
+    table["next_value_eur"] = np.expm1(table["log_next_value"])
+    return add_position_dummies(table)
+
+
+@pytest.fixture(scope="module")
+def report() -> dict:
+    return build_experiment_report(_toy_experiment_table(), ridge_feature_columns(), "val")
+
+
+def test_report_has_one_row_per_setup(report: dict) -> None:
+    assert list(report["comparison"].index) == [
+        "Persistence",
+        "R0",
+        "R1",
+        "R1_plus_last_value",
+        "R1_scorecard",
+        "C1_stats_only",
+        "C1_stats_plus_last_value",
+    ]
+    assert report["comparison"].loc["R1", "n"] == 30
+    assert report["comparison"].loc["C1_stats_only", "pr_auc"] > 0
+
+
+def test_report_records_the_settings_and_a_six_to_eight_field_scorecard(report: dict) -> None:
+    assert report["params"]["report_split"] == "val"
+    assert 6 <= len(report["params"]["scorecard_features"]) <= 8
+    assert "prev_value_eur" not in report["params"]["scorecard_features"]
+    assert report["params"]["undervalued_threshold"] == pytest.approx(1.2)
+
+
+def test_report_rejects_the_train_split() -> None:
+    with pytest.raises(InvalidParameterError):
+        build_experiment_report(_toy_experiment_table(), ridge_feature_columns(), "train")
+
+
+def test_report_files_are_written(report: dict, tmp_path) -> None:
+    paths = write_experiment_report(report, tmp_path / "exp", tmp_path / "fig")
+    assert [path.name for path in paths] == [
+        "model_comparison.csv",
+        "best_params.json",
+        "permutation_importance.csv",
+        "r0_vs_r1.png",
+        "pr_roc.png",
+    ]
+    assert all(path.stat().st_size > 0 for path in paths)
+    assert json.loads(paths[1].read_text())["report_split"] == "val"
