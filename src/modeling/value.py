@@ -330,8 +330,13 @@ def fit_r1_and_c1(
     return r1, c1, threshold
 
 
-def export_player_scores() -> Path:
-    """Write `outputs/experiments/player_scores.parquet` (pipeline: score)."""
+def export_player_scores(report_split: str | None = "test") -> Path:
+    """Write the scores file, plus the experiment report on `report_split` (pipeline: score).
+
+    The scores never depend on the report. Pass report_split="val" while building, or None to skip.
+    """
+    from src.modeling.report import build_experiment_report, write_experiment_report
+
     table = add_position_dummies(pd.read_parquet(SPLIT_TABLE))
     columns = ridge_feature_columns()
 
@@ -340,4 +345,7 @@ def export_player_scores() -> Path:
 
     SCORES_PATH.parent.mkdir(parents=True, exist_ok=True)
     scores.to_parquet(SCORES_PATH, index=False)
+
+    if report_split is not None:
+        write_experiment_report(build_experiment_report(table, columns, report_split))
     return SCORES_PATH

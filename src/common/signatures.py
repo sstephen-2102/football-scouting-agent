@@ -47,8 +47,6 @@ STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
     (fit_lstm_value, "member_b", ("x_train", "y_train")),
     (fit_conv1d_value, "member_b", ("x_train", "y_train")),
     (compare_sequence_to_tabular, "member_b", ("sequence_metrics", "tabular_metrics")),
-    (permutation_importance_table, "member_b", ("model", "features", "target")),
-    (select_scorecard_features, "member_b", ("importance",)),
 ]
 
 # Implemented functions retain signature checks and have behavioral tests.
@@ -69,4 +67,6 @@ IMPLEMENTED = [
     (evaluate_forecast, "member_a", ("y_true", "y_pred")),
     (map_forecast_to_budget, "member_a", ("forecast",)),
     (export_forecast, "member_a", ()),
+    (permutation_importance_table, "member_b", ("model", "features", "target")),
+    (select_scorecard_features, "member_b", ("importance",)),
 ]
