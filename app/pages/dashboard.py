@@ -46,7 +46,9 @@ def render() -> None:
             st.markdown(f"- {question} *({page})*")
     with right:
         st.subheader("Pipeline artifacts")
-        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+        st.dataframe(
+            pd.DataFrame(rows).drop(columns=["owner"]), hide_index=True, use_container_width=True
+        )
     show_warnings(
         [
             DISCLAIMER,

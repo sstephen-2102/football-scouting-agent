@@ -101,8 +101,7 @@ function renderDashboard(core) {
     .map(
       ([name, row]) =>
         `<tr><td>${escapeHtml(name)}</td>` +
-        `<td class="${row.ready ? "ready" : "missing"}">${row.ready ? "ready" : "missing"}</td>` +
-        `<td>${escapeHtml(row.owner)}</td></tr>`,
+        `<td class="${row.ready ? "ready" : "missing"}">${row.ready ? "ready" : "missing"}</td></tr>`,
     )
     .join("");
 
