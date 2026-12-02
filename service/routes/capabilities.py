@@ -13,6 +13,7 @@ from service.deps import require_artifact
 from service.schemas import AllocateRequest, BidRequest, BidResponse, XiSearchRequest
 from src.artifacts import artifact_path
 from src.common.exceptions import InvalidParameterError
+from src.common.score_lookup import lookup_player_scores
 from src.optimize.squad import run_squad
 from src.policy.bid import decide_bid as policy_decide_bid
 from src.search.xi import run_best_xi
@@ -69,9 +70,20 @@ def forecast() -> dict:
 
 
 @router.get("/scores/{player_id}")
-def score_player(player_id: int) -> dict[str, int | str]:
+def score_player(player_id: int) -> dict[str, Any]:
+    """Saved predicted value and P(undervalued) per season. Read-only; 404 if the player is not scored."""
     require_artifact("scores")
-    return {"status": "ok", "player_id": player_id}
+    try:
+        rows = lookup_player_scores(player_id)
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if rows.empty:
+        raise HTTPException(status_code=404, detail=f"Player {player_id} is not in the saved scores.")
+    return {
+        "status": "ok",
+        "player_id": int(player_id),
+        "seasons": json.loads(rows.to_json(orient="records")),
+    }
 
 
 @router.post("/search/xi")

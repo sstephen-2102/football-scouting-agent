@@ -177,3 +177,26 @@ def test_sensitivity_route_returns_both_sweeps_with_nulls_for_gaps(monkeypatch, 
     assert body["caps"] == []  # the cap sweep is optional until it has been run
     assert client.get("/v1/sensitivity/budget-figure").status_code == 200
     assert client.get("/v1/sensitivity/cap-figure").status_code == 503
+
+
+def test_score_route_returns_saved_seasons(monkeypatch, tmp_path) -> None:
+    import pandas as pd
+
+    path = tmp_path / "player_scores.parquet"
+    pd.DataFrame(
+        {
+            "player_id": [7, 7, 8],
+            "season": [2024, 2023, 2023],
+            "split": ["test", "val", "val"],
+            "pred_value": [3.0e7, 2.0e7, 1.0e7],
+            "p_undervalued": [0.4, float("nan"), 0.1],
+        }
+    ).to_parquet(path, index=False)
+    _point_artifacts_at(monkeypatch, {"scores": path})
+    monkeypatch.setattr("src.common.score_lookup.artifact_path", lambda name: path)
+
+    body = client.get("/v1/scores/7").json()
+    assert body["player_id"] == 7
+    assert [row["season"] for row in body["seasons"]] == [2023, 2024]  # oldest first
+    assert client.get("/v1/scores/99").status_code == 404
+    assert client.get("/v1/scores/0").status_code == 422
