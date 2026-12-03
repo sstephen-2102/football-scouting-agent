@@ -50,8 +50,13 @@ def sequence_setups(
     appearances: pd.DataFrame,
     table: pd.DataFrame,
     split: str,
+    feature_columns: list[str] | None = None,
 ) -> dict[str, dict]:
-    """S1 LSTM and 1D-CNN on the same player-seasons as R1, fitted on train, scored on `split`."""
+    """S1 LSTM and 1D-CNN on the same player-seasons as R1, fitted on train, scored on `split`.
+
+    With `feature_columns`, also fits S1_LSTM_plus_tabular: the LSTM with the R1 features
+    appended. This is the equal-information ablation; it is not a different sequence model.
+    """
     train = table[table["split"] == "train"]
     scored = table[table["split"] == split]
     train_windows, train_target = last_k_appearance_windows(appearances, train)
@@ -61,6 +66,17 @@ def sequence_setups(
         model = fit(train_windows, train_target.to_numpy())
         predicted = pd.Series(np.clip(np.expm1(model.predict(scored_windows)), 0, None), index=scored_target.index)
         setups[name] = regression_metrics(table.loc[scored_target.index, "next_value_eur"], predicted)
+    if feature_columns:
+        train_static = table.loc[train_target.index, feature_columns].to_numpy(dtype=np.float32)
+        scored_static = table.loc[scored_target.index, feature_columns].to_numpy(dtype=np.float32)
+        model = fit_lstm_value(train_windows, train_target.to_numpy(), static_train=train_static)
+        predicted = pd.Series(
+            np.clip(np.expm1(model.predict(scored_windows, static=scored_static)), 0, None),
+            index=scored_target.index,
+        )
+        setups["S1_LSTM_plus_tabular"] = regression_metrics(
+            table.loc[scored_target.index, "next_value_eur"], predicted
+        )
     return setups
 
 
@@ -103,10 +119,13 @@ def build_experiment_report(
 
     # Piece 2b: S1 sequence setups on the same player-seasons as R1 (only with appearances)
     if appearances is not None:
-        results.update(sequence_setups(appearances, table, split))
+        results.update(sequence_setups(appearances, table, split, feature_columns))
         params["S1_vs_R1"] = compare_sequence_to_tabular(results["S1_LSTM"], results["R1"])[
             "winner"
         ]
+        params["S1_plus_tabular_vs_R1"] = compare_sequence_to_tabular(
+            results["S1_LSTM_plus_tabular"], results["R1"]
+        )["winner"]
 
     # Piece 3: importance on validation, then the scorecard ridge on the top fields
     importance = permutation_importance_table(r1, val[feature_columns], val["log_next_value"])

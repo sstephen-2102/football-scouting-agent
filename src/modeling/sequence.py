@@ -90,6 +90,8 @@ class SequenceValueModel:
         target_mean: float,
         target_std: float,
         train_losses: list[float],
+        static_mean: np.ndarray | None = None,
+        static_std: np.ndarray | None = None,
     ) -> None:
         self.network = network
         self.kind = kind
@@ -98,26 +100,53 @@ class SequenceValueModel:
         self.target_mean = target_mean
         self.target_std = target_std
         self.train_losses = train_losses
+        self.static_mean = static_mean
+        self.static_std = static_std
 
-    def predict(self, X: Any) -> np.ndarray:
+    def predict(self, X: Any, static: Any = None) -> np.ndarray:
+        """Log values for windows `X`. `static` is required if the model was fitted with it."""
         windows = _as_windows(X)
         scaled = _scale(windows, self.channel_mean, self.channel_std)
+        static_scaled = self._scale_static(static, len(windows))
         self.network.eval()
         with torch.no_grad():
-            output = self.network(torch.from_numpy(scaled)).squeeze(-1).numpy()
+            inputs = torch.from_numpy(scaled)
+            output = (
+                self.network(inputs, torch.from_numpy(static_scaled))
+                if static_scaled is not None
+                else self.network(inputs)
+            ).squeeze(-1).numpy()
         return output * self.target_std + self.target_mean
+
+    def _scale_static(self, static: Any, n: int) -> np.ndarray | None:
+        if self.static_mean is None:
+            if static is not None:
+                raise InvalidParameterError("This model was fitted without tabular features.")
+            return None
+        if static is None:
+            raise InvalidParameterError("This model needs the tabular features passed as `static`.")
+        values = np.asarray(static, dtype=np.float32)
+        if values.shape != (n, len(self.static_mean)):
+            raise InvalidParameterError(f"static must be shaped ({n}, {len(self.static_mean)}).")
+        return _scale_static(values, self.static_mean, self.static_std)
 
 
 class _LSTMNet(nn.Module):
-    def __init__(self, channels: int, dropout: float) -> None:
+    """LSTM over the windows; optional tabular features are appended to the last hidden state."""
+
+    def __init__(self, channels: int, dropout: float, static_dim: int = 0) -> None:
         super().__init__()
+        self.static_dim = static_dim
         self.lstm = nn.LSTM(channels, HIDDEN_UNITS, num_layers=1, batch_first=True)
         self.dropout = nn.Dropout(dropout)
-        self.head = nn.Linear(HIDDEN_UNITS, 1)
+        self.head = nn.Linear(HIDDEN_UNITS + static_dim, 1)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, static: torch.Tensor | None = None) -> torch.Tensor:
         _, (hidden, _) = self.lstm(x)
-        return self.head(self.dropout(hidden[-1]))
+        features = hidden[-1]
+        if self.static_dim:
+            features = torch.cat([features, static], dim=1)
+        return self.head(self.dropout(features))
 
 
 class _Conv1dNet(nn.Module):
@@ -148,12 +177,18 @@ def _scale(windows: np.ndarray, mean: np.ndarray, std: np.ndarray) -> np.ndarray
     return ((np.log1p(windows) - mean) / std).astype(np.float32)
 
 
+def _scale_static(values: np.ndarray, mean: np.ndarray, std: np.ndarray) -> np.ndarray:
+    # Missing tabular values become the training mean (zero after standardising).
+    return np.nan_to_num((values - mean) / std, nan=0.0).astype(np.float32)
+
+
 def _fit_sequence_model(
     kind: str,
     x_train: Any,
     y_train: Any,
     dropout: float,
     random_state: int,
+    static_train: Any = None,
 ) -> SequenceValueModel:
     if not 0.0 <= float(dropout) < 1.0:
         raise InvalidParameterError("dropout must be in [0, 1).")
@@ -163,6 +198,16 @@ def _fit_sequence_model(
         raise InvalidParameterError("x_train and y_train must have the same length.")
     if len(windows) == 0:
         raise InvalidParameterError("Training needs at least one window.")
+    if static_train is not None and kind != "lstm":
+        raise InvalidParameterError("Tabular features are only supported by the LSTM.")
+    static_mean = static_std = statics = None
+    if static_train is not None:
+        values = np.asarray(static_train, dtype=np.float32)
+        if values.shape[0] != len(windows) or values.ndim != 2:
+            raise InvalidParameterError("static_train must be shaped (n, features) with n windows.")
+        static_mean = np.nanmean(values, axis=0).astype(np.float32)
+        static_std = (np.nanstd(values, axis=0) + 1e-6).astype(np.float32)
+        statics = torch.from_numpy(_scale_static(values, static_mean, static_std))
 
     torch.manual_seed(random_state)
     rng = np.random.default_rng(random_state)
@@ -176,8 +221,11 @@ def _fit_sequence_model(
     target_std = float(target.std() + 1e-6)
     standardised = (target - target_mean) / target_std
 
+    static_dim = 0 if statics is None else statics.shape[1]
     network: nn.Module = (
-        _LSTMNet(len(CHANNELS), dropout) if kind == "lstm" else _Conv1dNet(len(CHANNELS), dropout)
+        _LSTMNet(len(CHANNELS), dropout, static_dim)
+        if kind == "lstm"
+        else _Conv1dNet(len(CHANNELS), dropout)
     )
     optimiser = torch.optim.Adam(network.parameters(), lr=LEARNING_RATE)
     loss_fn = nn.MSELoss()
@@ -192,14 +240,23 @@ def _fit_sequence_model(
         for start in range(0, len(order), BATCH_SIZE):
             batch = order[start : start + BATCH_SIZE]
             optimiser.zero_grad()
-            loss = loss_fn(network(inputs[batch]), labels[batch])
+            output = network(inputs[batch], statics[batch]) if statics is not None else network(inputs[batch])
+            loss = loss_fn(output, labels[batch])
             loss.backward()
             optimiser.step()
             epoch_loss += float(loss.item()) * len(batch)
         losses.append(epoch_loss / len(order))
 
     return SequenceValueModel(
-        network, kind, channel_mean, channel_std, target_mean, target_std, losses
+        network,
+        kind,
+        channel_mean,
+        channel_std,
+        target_mean,
+        target_std,
+        losses,
+        static_mean=static_mean,
+        static_std=static_std,
     )
 
 
@@ -208,9 +265,10 @@ def fit_lstm_value(
     y_train: Any,
     dropout: float = 0.2,
     random_state: int = RANDOM_STATE,
+    static_train: Any = None,
 ) -> Any:
-    """LSTM on appearance windows. Dropout required. Batch norm optional."""
-    return _fit_sequence_model("lstm", x_train, y_train, dropout, random_state)
+    """LSTM on appearance windows. Pass `static_train` (n, features) to add tabular features (S1 + tabular ablation)."""
+    return _fit_sequence_model("lstm", x_train, y_train, dropout, random_state, static_train)
 
 
 def fit_conv1d_value(
@@ -218,9 +276,10 @@ def fit_conv1d_value(
     y_train: Any,
     dropout: float = 0.2,
     random_state: int = RANDOM_STATE,
+    static_train: Any = None,
 ) -> Any:
-    """1D-CNN on appearance windows (tabular sequences, not images)."""
-    return _fit_sequence_model("conv1d", x_train, y_train, dropout, random_state)
+    """1D-CNN on appearance windows (tabular sequences, not images). Tabular features are LSTM-only."""
+    return _fit_sequence_model("conv1d", x_train, y_train, dropout, random_state, static_train)
 
 
 def compare_sequence_to_tabular(

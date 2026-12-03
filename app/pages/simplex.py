@@ -42,7 +42,7 @@ def _show_demo(payload: dict) -> None:
     history = payload["tableau_history"]
     labels = [row["label"] for row in payload["constraints"]] + ["objective row (z)"]
     step = st.slider("Tableau step (0 = start, last = optimal)", 0, len(history) - 1, 0)
-    st.dataframe(_tableau_frame(history[step], variables, labels), use_container_width=True)
+    st.dataframe(_tableau_frame(history[step], variables, labels), width="stretch")
     if step < len(history) - 1:
         st.caption("A negative value in the objective row means that column can still raise the objective.")
     else:

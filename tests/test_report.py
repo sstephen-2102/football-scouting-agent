@@ -117,9 +117,11 @@ def test_report_adds_s1_rows_on_the_same_players_when_appearances_are_given(monk
     table = _toy_experiment_table()
     report = build_experiment_report(table, ridge_feature_columns(), "val", appearances=_toy_appearances(table))
     comparison = report["comparison"]
-    assert {"S1_LSTM", "S1_Conv1D"} <= set(comparison.index)
+    assert {"S1_LSTM", "S1_Conv1D", "S1_LSTM_plus_tabular"} <= set(comparison.index)
     assert comparison.loc["S1_LSTM", "n"] == comparison.loc["R1", "n"] == 30
+    assert comparison.loc["S1_LSTM_plus_tabular", "n"] == 30
     assert report["params"]["S1_vs_R1"] in {"S1", "R1", "tie"}
+    assert report["params"]["S1_plus_tabular_vs_R1"] in {"S1", "R1", "tie"}
 
 
 def test_report_without_appearances_has_no_s1_rows(report: dict) -> None:

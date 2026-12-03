@@ -118,3 +118,34 @@ def test_comparison_names_the_winner_on_test_spearman() -> None:
 def test_comparison_refuses_different_player_sets() -> None:
     with pytest.raises(InvalidParameterError):
         compare_sequence_to_tabular({"spearman": 0.5, "n": 40}, {"spearman": 0.4, "n": 41})
+
+
+def test_tabular_branch_needs_static_features_at_predict_time() -> None:
+    windows, target = _toy_signal(n=30)
+    static = np.column_stack([target, target * 2.0])
+    model = fit_lstm_value(windows, target, random_state=2, static_train=static)
+    with pytest.raises(InvalidParameterError):
+        model.predict(windows)
+    assert model.predict(windows, static=static).shape == (30,)
+
+
+def test_tabular_branch_handles_missing_values_and_refuses_bad_shapes() -> None:
+    windows, target = _toy_signal(n=30)
+    static = np.column_stack([target, target * 2.0])
+    static[::4, 1] = np.nan  # missing tabular values become the training mean
+    model = fit_lstm_value(windows, target, random_state=2, static_train=static)
+    predictions = model.predict(windows, static=static)
+    assert np.all(np.isfinite(predictions))
+    with pytest.raises(InvalidParameterError):
+        fit_lstm_value(windows, target, static_train=static[:-1])
+    with pytest.raises(InvalidParameterError):
+        model.predict(windows, static=static[:, :1])
+
+
+def test_plain_model_refuses_static_features() -> None:
+    windows, target = _toy_signal(n=30)
+    model = fit_lstm_value(windows, target, random_state=2)
+    with pytest.raises(InvalidParameterError):
+        model.predict(windows, static=np.zeros((30, 2)))
+    with pytest.raises(InvalidParameterError):
+        fit_conv1d_value(windows, target, static_train=np.zeros((30, 2)))

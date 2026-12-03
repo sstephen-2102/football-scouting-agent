@@ -47,7 +47,7 @@ def render() -> None:
     with right:
         st.subheader("Pipeline artifacts")
         st.dataframe(
-            pd.DataFrame(rows).drop(columns=["owner"]), hide_index=True, use_container_width=True
+            pd.DataFrame(rows).drop(columns=["owner"]), hide_index=True, width="stretch"
         )
     show_warnings(
         [

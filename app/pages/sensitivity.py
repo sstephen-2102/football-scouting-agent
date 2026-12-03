@@ -31,7 +31,7 @@ def _show_budget(frame: pd.DataFrame) -> None:
     if figure.is_file():
         st.image(str(figure), caption="MIP vs greedy squad quality across budgets; greedy points show players bought")
     table = _millions(frame, ["budget_eur", "mip_quality", "mip_spend", "greedy_quality", "greedy_spend", "quality_gap", "min_feasible_budget_eur"])
-    st.dataframe(table.rename(columns=lambda name: name.replace("_eur", " (€M)") if name.endswith("_eur") else name), use_container_width=True, hide_index=True)
+    st.dataframe(table.rename(columns=lambda name: name.replace("_eur", " (€M)") if name.endswith("_eur") else name), width="stretch", hide_index=True)
 
 
 def _show_caps() -> None:
@@ -44,7 +44,7 @@ def _show_caps() -> None:
     figure = OUTPUTS / "figures" / "xi_cap_sensitivity.png"
     if figure.is_file():
         st.image(str(figure), caption="BFS and A* quality as the expansion cap grows")
-    st.dataframe(_millions(caps, ["bfs_quality", "astar_quality"]), use_container_width=True, hide_index=True)
+    st.dataframe(_millions(caps, ["bfs_quality", "astar_quality"]), width="stretch", hide_index=True)
 
 
 def render() -> None:

@@ -51,6 +51,16 @@ def render() -> None:
             "R1 also uses the last known value and season aggregates, so this is not an equal-information test."
         )
 
+    ablation = report["params"].get("S1_plus_tabular_vs_R1")
+    if ablation is not None:
+        st.write(
+            "**Equal-information check:** the same LSTM with the R1 features added. "
+            f"Winner on Spearman: **{ablation}**."
+        )
+        st.caption(
+            "If R1 still wins here, the sequence windows add nothing beyond the tabular features on this split."
+        )
+
     scorecard = report["params"].get("scorecard_features")
     if scorecard:
         st.write("**Scorecard fields (from permutation importance):** " + ", ".join(scorecard))
