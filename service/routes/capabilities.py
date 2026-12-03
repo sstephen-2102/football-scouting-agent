@@ -13,6 +13,7 @@ from service.deps import require_artifact
 from service.schemas import AllocateRequest, BidRequest, BidResponse, XiSearchRequest
 from src.artifacts import artifact_path
 from src.common.exceptions import InvalidParameterError
+from src.common.experiment_results import figure_path, load_experiment_report
 from src.common.score_lookup import lookup_player_scores
 from src.optimize.squad import run_squad
 from src.policy.bid import decide_bid as policy_decide_bid
@@ -200,3 +201,39 @@ def sensitivity_budget_figure() -> FileResponse:
 @router.get("/sensitivity/cap-figure", include_in_schema=False)
 def sensitivity_cap_figure() -> FileResponse:
     return _artifact_figure("sensitivity", "xi_cap_sensitivity.png")
+
+
+@router.get("/experiments")
+def experiments() -> dict[str, Any]:
+    """Member B's experiment report: comparison table, settings and importance. 503 until exported."""
+    report = load_experiment_report()
+    if report is None:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "status": "not_ready",
+                "artifact": "experiments",
+                "owner": "member_b",
+                "producer": "python -m src.pipeline score",
+                "detail": "No experiment report on disk. Run python -m src.pipeline score, then retry.",
+            },
+        )
+    importance = report["importance"]
+    return {
+        "status": "ok",
+        "split": report["split"],
+        "comparison": json.loads(report["comparison"].rename_axis("model").reset_index().to_json(orient="records")),
+        "params": report["params"],
+        "importance": [] if importance is None else json.loads(importance.to_json(orient="records")),
+        "figure_urls": {name: f"/v1/experiments/figure/{name}" for name in ("r0_vs_r1", "pr_roc")},
+    }
+
+
+@router.get("/experiments/figure/{name}", include_in_schema=False)
+def experiments_figure(name: str) -> FileResponse:
+    if name not in ("r0_vs_r1", "pr_roc"):
+        raise HTTPException(status_code=404, detail="Unknown figure.")
+    path = figure_path(name)
+    if path is None:
+        raise HTTPException(status_code=503, detail="The figure has not been exported yet.")
+    return FileResponse(path, media_type="image/png")

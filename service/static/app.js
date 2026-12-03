@@ -1,7 +1,6 @@
 const ARTIFACT_FOR_PAGE = {
   archetypes: "archetypes",
   forecast: "forecast",
-  experiments: "scores",
   scores: "scores",
   search: "search",
   squad: "squad",
@@ -240,6 +239,51 @@ async function renderSimplex() {
   draw();
 }
 
+async function renderExperiments() {
+  const response = await api("/v1/experiments");
+  if (!response.ok) return showNotReady("experiments", response);
+  const report = response.body;
+  document.getElementById("experiments-body").hidden = false;
+  document.getElementById("experiments-split").innerHTML = `<div class="note"><p>${escapeHtml(
+    report.split === "val"
+      ? "These numbers are on the validation split. The test split is opened once, in the final run."
+      : "These numbers are on the test split (final run)."
+  )}</p></div>`;
+  const columns = ["Model", "MAE (€M)", "RMSE (€M)", "Spearman", "n", "PR AUC", "ROC AUC", "Brier"];
+  const rows = report.comparison.map((row) => [
+    row.model,
+    millions(row.mae_eur, 2),
+    millions(row.rmse_eur, 2),
+    Number(row.spearman).toFixed(3),
+    row.n ?? "-",
+    row.pr_auc === undefined ? "-" : Number(row.pr_auc).toFixed(3),
+    row.roc_auc === undefined ? "-" : Number(row.roc_auc).toFixed(3),
+    row.brier === undefined ? "-" : Number(row.brier).toFixed(3),
+  ]);
+  const table = tableHtml(columns, rows);
+  document.getElementById("experiments-table").innerHTML =
+    `<table><thead>${table.head}</thead><tbody>${table.body}</tbody></table>`;
+  const verdict = report.params?.S1_vs_R1;
+  const verdictText = verdict === "R1"
+    ? "Sequence vs tabular: R1 beats S1 on Spearman on this split."
+    : verdict === "S1"
+      ? "Sequence vs tabular: S1 beats R1 on Spearman on this split."
+      : "Sequence vs tabular: tie on Spearman.";
+  document.getElementById("experiments-verdict").textContent = verdict ? verdictText : "";
+  document.getElementById("experiments-caveat").textContent = verdict
+    ? "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). R1 also uses the last known value and season aggregates, so this is not an equal-information test."
+    : "";
+  const importance = report.importance ?? [];
+  document.getElementById("experiments-importance").innerHTML = importance.length
+    ? (() => {
+        const t = tableHtml(["Feature", "Importance (mean RMSE rise)"], importance.map((row) => [row.feature, Number(row.importance_mean).toFixed(4)]));
+        return `<table><thead>${t.head}</thead><tbody>${t.body}</tbody></table>`;
+      })()
+    : "<p>No importance table yet.</p>";
+  document.getElementById("experiments-fig-r0").src = report.figure_urls.r0_vs_r1;
+  document.getElementById("experiments-fig-pr").src = report.figure_urls.pr_roc;
+}
+
 async function renderSensitivity() {
   const response = await api("/v1/sensitivity");
   if (!response.ok) return showNotReady("sensitivity", response);
@@ -354,6 +398,7 @@ async function render() {
   Object.keys(ARTIFACT_FOR_PAGE).forEach((name) => artifactBanner(name, core));
   if (page === "simplex") await renderSimplex();
   if (page === "sensitivity") await renderSensitivity();
+  if (page === "experiments") await renderExperiments();
 }
 
 window.addEventListener("hashchange", render);

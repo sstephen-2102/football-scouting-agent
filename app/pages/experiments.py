@@ -1,27 +1,80 @@
-"""Member B — experiment board."""
+"""Member B — experiment board: R0, R1, S1 (LSTM / 1D-CNN), C1 and the scorecard."""
 
 import streamlit as st
 
-from app.components.results import artifact_gate, show_warnings
+from app.components.results import show_warnings
+from src.common.experiment_results import figure_path, load_experiment_report
+
+SHOWN_COLUMNS = ["mae_eur", "rmse_eur", "spearman", "n", "pr_auc", "roc_auc", "brier"]
 
 
 def render() -> None:
     st.title("Experiment Board")
     st.caption(
-        "Member B. R0 ridge, R1 gradient boosting, C1 undervalued classifier, S1 LSTM/1D-CNN. "
-        "Locked metrics: MAE/RMSE/Spearman and PR AUC / ROC AUC / Brier — not accuracy."
+        "Member B. R0 ridge, R1 gradient boosting, S1 LSTM / 1D-CNN, C1 undervalued classifier. "
+        "Locked metrics: MAE / RMSE / Spearman and PR AUC / ROC AUC / Brier — not accuracy."
     )
-    ready = artifact_gate("scores")
-    if ready:
-        st.write("R0 vs R1 vs S1 comparison tables will render here from `outputs/experiments/`.")
-    else:
-        st.write(
-            "When `python -m src.pipeline score` has written comparison tables, this page will show "
-            "the locked test-season comparison."
+    report = load_experiment_report()
+    if report is None:
+        st.warning("No experiment report on disk yet. Run `python -m src.pipeline score`, then reload.")
+        return
+
+    split = report["split"]
+    if split == "val":
+        st.info(
+            "These numbers are on the **validation** split. The test split is opened once, in the final run."
         )
+    else:
+        st.success("These numbers are on the **test** split (final run).")
+
+    comparison = report["comparison"]
+    table = comparison[[c for c in SHOWN_COLUMNS if c in comparison.columns]].copy()
+    if "mae_eur" in table:
+        table["mae_eur"] = (table["mae_eur"] / 1e6).round(2)
+        table = table.rename(columns={"mae_eur": "MAE (€M)"})
+    if "rmse_eur" in table:
+        table["rmse_eur"] = (table["rmse_eur"] / 1e6).round(2)
+        table = table.rename(columns={"rmse_eur": "RMSE (€M)"})
+    st.subheader(f"Comparison on the {split} split")
+    st.dataframe(table.round(3), width="stretch")
+
+    verdict = report["params"].get("S1_vs_R1")
+    if verdict is not None:
+        if verdict == "R1":
+            st.write("**Sequence vs tabular:** R1 beats S1 on Spearman on this split.")
+        elif verdict == "S1":
+            st.write("**Sequence vs tabular:** S1 beats R1 on Spearman on this split.")
+        else:
+            st.write("**Sequence vs tabular:** tie on Spearman.")
+        st.caption(
+            "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). "
+            "R1 also uses the last known value and season aggregates, so this is not an equal-information test."
+        )
+
+    scorecard = report["params"].get("scorecard_features")
+    if scorecard:
+        st.write("**Scorecard fields (from permutation importance):** " + ", ".join(scorecard))
+
+    importance = report["importance"]
+    if importance is not None and not importance.empty:
+        st.subheader("Permutation importance (validation RMSE rise)")
+        chart = importance.set_index("feature")["importance_mean"]
+        st.bar_chart(chart)
+
+    left, right = st.columns(2)
+    for column, name, caption in (
+        (left, "r0_vs_r1", "Error and ranking for persistence, R0, R1 and the scorecard"),
+        (right, "pr_roc", "Undervalued classifier (C1): precision-recall and ROC"),
+    ):
+        path = figure_path(name)
+        with column:
+            if path is not None:
+                st.image(str(path), caption=caption)
+
     show_warnings(
         [
             "Threshold for “undervalued” is frozen on validation residuals, never retuned on test.",
             "Portrait CNNs are out of scope.",
+            "Negative results stay in scope: S1 currently loses to R1 on validation.",
         ]
     )
