@@ -8,7 +8,7 @@ Run from the repository root:
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -33,6 +33,14 @@ def create_app() -> FastAPI:
 
     @application.get("/", include_in_schema=False)
     def index() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
+
+    @application.get("/{page_path:path}", include_in_schema=False)
+    def spa_fallback(page_path: str) -> FileResponse:
+        # Deep links such as /experiments serve the single-page app, which routes on the
+        # hash (/#/experiments). API paths keep their JSON 404s.
+        if page_path == "v1" or page_path.startswith("v1/"):
+            raise HTTPException(status_code=404, detail="Not Found")
         return FileResponse(STATIC_DIR / "index.html")
 
     return application
