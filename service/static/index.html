@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Football Scouting Agent</title>
-  <link rel="stylesheet" href="/static/app.css?v=4">
+  <link rel="stylesheet" href="/static/app.css?v=5">
 </head>
 <body>
   <div class="shell">
@@ -119,7 +119,7 @@
         <div id="experiments-body" hidden>
           <div id="experiments-split"></div>
           <div class="card"><div id="experiments-table"></div></div>
-          <div class="card"><p id="experiments-verdict"></p><p class="lede" id="experiments-caveat"></p></div>
+          <div class="card"><p id="experiments-verdict"></p><p class="lede" id="experiments-caveat"></p><p id="experiments-ablation"></p></div>
           <div class="card"><h3>Permutation importance (validation RMSE rise)</h3><div id="experiments-importance"></div></div>
           <div class="card"><div class="figures"><img id="experiments-fig-r0" alt="Error and ranking for persistence, R0, R1 and the scorecard"><img id="experiments-fig-pr" alt="Undervalued classifier: precision-recall and ROC"></div></div>
         </div>
@@ -160,7 +160,7 @@
         <form id="squad-form">
           <label>Club ID <input name="club_id" type="number" value="11" required></label>
           <label>Season start year <input name="season" type="number" value="2024" required></label>
-          <label>Budget EUR <input name="budget_eur" type="number" min="1" step="1000000" value="80000000" required></label>
+          <label>Budget EUR <input name="budget_eur" type="number" min="1" step="any" value="80000000" required></label>
           <button type="submit">Allocate squad</button>
         </form>
         <div id="squad-result"></div>
@@ -233,6 +233,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

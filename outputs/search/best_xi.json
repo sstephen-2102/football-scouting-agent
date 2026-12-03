@@ -1,6 +1,6 @@
 {
-  "club_id": null,
-  "season": null,
+  "club_id": 11,
+  "season": 2024,
   "shortlist_source": "per_slot_test_by_pred_value",
   "shortlist_player_ids": [
     554903,

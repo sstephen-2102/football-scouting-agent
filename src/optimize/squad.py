@@ -177,8 +177,8 @@ def greedy_spend(
     }
 
 
-def compare_mip_vs_greedy(mip: dict, greedy: dict) -> dict:
-    """Quality and spend under the same B. Negative gaps stay in scope."""
+def compare_mip_vs_greedy(mip: dict, greedy: dict, write_figure: bool = True) -> dict:
+    """Quality and spend under the same B. Negative gaps stay in scope. Writes the figure unless told not to."""
     for name, result in (("mip", mip), ("greedy", greedy)):
         if not isinstance(result, dict):
             raise InvalidParameterError(f"{name} must be a dict.")
@@ -196,6 +196,9 @@ def compare_mip_vs_greedy(mip: dict, greedy: dict) -> dict:
         "greedy_player_ids": list(greedy["player_ids"]),
     }
 
+    if not write_figure:
+        summary["figure_path"] = None
+        return summary
     figures = OUTPUTS / "figures"
     figures.mkdir(parents=True, exist_ok=True)
     path = figures / "mip_vs_greedy.png"
@@ -246,7 +249,7 @@ def export_squad(
     budget_eur: float | None = None,
 ) -> Path:
     """Write `outputs/optimize/squad.csv` and `allocation_manifest.json` (pipeline: allocate)."""
-    table, manifest = run_squad(club_id, season, budget_eur)
+    table, manifest = run_squad(club_id, season, budget_eur, write_figure=True)
     out_dir = OUTPUTS / "optimize"
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_path = out_dir / "squad.csv"
@@ -270,8 +273,9 @@ def run_squad(
     club_id: int | None = None,
     season: int | None = None,
     budget_eur: float | None = None,
+    write_figure: bool = False,
 ) -> tuple[pd.DataFrame, dict]:
-    """Run MIP and greedy under B and return (selected-players table, manifest). Writes no CSV or JSON.
+    """Run MIP and greedy under B and return (selected-players table, manifest). Writes no files by default.
 
     Shortlist = test players with per-group quotas (SHORTLIST_PER_GROUP). Cost is
     the cutoff-dated `prev_value_eur`. When `budget_eur` is None and no stable
@@ -298,7 +302,7 @@ def run_squad(
 
     mip = solve_squad_mip(formulate_squad_mip(candidates, budget))
     greedy = greedy_spend(candidates, budget)
-    comparison = compare_mip_vs_greedy(mip, greedy)
+    comparison = compare_mip_vs_greedy(mip, greedy, write_figure=write_figure)
 
     rows = []
     for source, result in (("mip", mip), ("greedy", greedy)):
@@ -334,5 +338,6 @@ def run_squad(
             k: v for k, v in comparison.items() if k not in {"mip_player_ids", "greedy_player_ids"}
         },
     }
-    manifest["comparison"]["figure_path"] = repo_relative(manifest["comparison"]["figure_path"])
+    if manifest["comparison"]["figure_path"]:
+        manifest["comparison"]["figure_path"] = repo_relative(manifest["comparison"]["figure_path"])
     return table, manifest

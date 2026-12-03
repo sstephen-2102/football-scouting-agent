@@ -273,6 +273,10 @@ async function renderExperiments() {
   document.getElementById("experiments-caveat").textContent = verdict
     ? "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). R1 also uses the last known value and season aggregates, so this is not an equal-information test."
     : "";
+  const ablation = report.params?.S1_plus_tabular_vs_R1;
+  document.getElementById("experiments-ablation").textContent = ablation
+    ? `Equal-information check: the same LSTM with the R1 features added. Winner on Spearman: ${ablation}. If R1 still wins, the sequence windows add nothing beyond the tabular features on this split.`
+    : "";
   const importance = report.importance ?? [];
   document.getElementById("experiments-importance").innerHTML = importance.length
     ? (() => {
@@ -362,8 +366,12 @@ function wireForms() {
       }),
     });
     const host = document.getElementById("squad-result");
+    const mipStatus = response.ok ? response.body.manifest?.mip?.status : null;
+    const warning = mipStatus && mipStatus !== "optimal"
+      ? `<div class="note"><p>No legal XI fits €${millions(response.body.budget_eur)}M on this shortlist (MIP status: ${escapeHtml(mipStatus)}). The greedy squad below is partial. The Sensitivity page lists the cheapest budget with a legal XI.</p></div>`
+      : "";
     host.innerHTML = response.ok
-      ? resultCard("Allocation", response.body)
+      ? warning + resultCard("Allocation", response.body)
       : response.status === 503
         ? notReadyCard(detail(response.body))
         : resultCard("Error", response.body);
