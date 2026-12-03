@@ -6,6 +6,7 @@ and auto-register app/pages/*.py.
 
 import streamlit as st
 
+from app.components.theme import apply_theme
 from app.pages import (
     agent,
     archetypes,
@@ -46,7 +47,10 @@ PAGES = {
 
 
 def main() -> None:
-    st.set_page_config(page_title="Football Scouting Agent", layout="wide")
+    st.set_page_config(
+        page_title="Football Scouting Agent", layout="wide", initial_sidebar_state="expanded"
+    )
+    apply_theme()
     navigation = {
         section: [
             st.Page(

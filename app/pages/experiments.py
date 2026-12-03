@@ -1,11 +1,33 @@
 """Member B — experiment board: R0, R1, S1 (LSTM / 1D-CNN), C1 and the scorecard."""
 
+import pandas as pd
 import streamlit as st
 
 from app.components.results import show_warnings
 from src.common.experiment_results import figure_path, load_experiment_report
 
 SHOWN_COLUMNS = ["mae_eur", "rmse_eur", "spearman", "n", "pr_auc", "roc_auc", "brier"]
+# Same headers as the web lab Experiment Board table.
+COLUMN_LABELS = {
+    "mae_eur": "MAE (€M)",
+    "rmse_eur": "RMSE (€M)",
+    "spearman": "Spearman",
+    "n": "n",
+    "pr_auc": "PR AUC",
+    "roc_auc": "ROC AUC",
+    "brier": "Brier",
+}
+
+
+def _cell(column: str, value) -> str:
+    """Format one table cell as text, so missing values show as '-' like the web lab."""
+    if pd.isna(value):
+        return "-"
+    if column == "n":
+        return f"{int(value):,}"
+    if column in ("MAE (€M)", "RMSE (€M)"):
+        return f"{value:.2f}"
+    return f"{value:.3f}"
 
 
 def render() -> None:
@@ -31,12 +53,15 @@ def render() -> None:
     table = comparison[[c for c in SHOWN_COLUMNS if c in comparison.columns]].copy()
     if "mae_eur" in table:
         table["mae_eur"] = (table["mae_eur"] / 1e6).round(2)
-        table = table.rename(columns={"mae_eur": "MAE (€M)"})
     if "rmse_eur" in table:
         table["rmse_eur"] = (table["rmse_eur"] / 1e6).round(2)
-        table = table.rename(columns={"rmse_eur": "RMSE (€M)"})
+    table = table.rename(columns=COLUMN_LABELS)
+    shown = pd.DataFrame(
+        {column: [_cell(column, value) for value in table[column]] for column in table.columns},
+        index=table.index.rename("Model"),
+    )
     st.subheader(f"Comparison on the {split} split")
-    st.dataframe(table.round(3), width="stretch")
+    st.dataframe(shown, width="stretch")
 
     verdict = report["params"].get("S1_vs_R1")
     if verdict is not None:
