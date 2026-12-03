@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import deque
 from dataclasses import dataclass
 from heapq import heappop, heappush
@@ -15,8 +16,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from src.common.config import OUTPUTS, RANDOM_STATE, XI_SLOTS
-from src.common.exceptions import InvalidParameterError, not_built
+from src.common.config import OUTPUTS, RANDOM_STATE, XI_SLOTS, repo_relative
+from src.common.exceptions import InvalidParameterError
+from src.common.scored_players import load_scored_players, top_per_slot
 from src.search.positions import player_legal_for_slot
 
 
@@ -372,10 +374,107 @@ def compare_search(uninformed_result: dict, informed_result: dict) -> dict:
     return summary
 
 
+XI_EXPANSION_CAP = 5000
+
+
 def export_best_xi(
     club_id: int | None = None,
     season: int | None = None,
     shortlist_player_ids: list[int] | None = None,
 ) -> Path:
     """Write `outputs/search/best_xi.json` (pipeline: search-xi)."""
-    not_built("member_c", "export_best_xi")
+    payload = run_best_xi(club_id, season, shortlist_player_ids)
+    path = OUTPUTS / "search" / "best_xi.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    return path
+
+
+def _xi_inputs(
+    season: int | None = None,
+    shortlist_player_ids: list[int] | None = None,
+    split: str = "test",
+) -> tuple[list[int], str, pd.DataFrame, pd.DataFrame]:
+    """Shortlist ids, their source label, and the (players, scores) tables for search.
+
+    `split` only matters for the default shortlist; the exports use test.
+    """
+    if shortlist_player_ids is None:
+        pool = load_scored_players(split, season, root=OUTPUTS)
+        ranked = top_per_slot(pool)
+        ids = [int(pid) for pid in ranked["player_id"]]
+        source = f"per_slot_{split}_by_pred_value"
+    else:
+        ids = [int(pid) for pid in shortlist_player_ids]
+        pool = load_scored_players(None, season, root=OUTPUTS)
+        pool = pool[pool["player_id"].isin(ids)].sort_values("season").drop_duplicates(
+            subset=["player_id"], keep="last"
+        )
+        source = "explicit_ids"
+
+    missing = sorted(set(ids) - set(int(pid) for pid in pool["player_id"]))
+    if missing:
+        raise InvalidParameterError(f"No scored rows for player_ids {missing}.")
+
+    players = pool[["player_id", "position", "sub_position"]].reset_index(drop=True)
+    scores = pool[["player_id", "pred_value"]].reset_index(drop=True)
+    return ids, source, players, scores
+
+
+def run_best_xi(
+    club_id: int | None = None,
+    season: int | None = None,
+    shortlist_player_ids: list[int] | None = None,
+) -> dict:
+    """Run BFS and A* on a shortlist and return the payload. Writes no JSON or CSV.
+
+    Without ids: test-split shortlist per slot (see `top_per_slot`), ranked by
+    predicted value (p_undervalued is still NaN until C1). With ids: those
+    players, latest season each. The comparison step writes its figure.
+    """
+    ids, source, players, scores = _xi_inputs(season, shortlist_player_ids)
+    state = initial_xi_state(ids)
+
+    bfs = uninformed_search(state, players, scores, algorithm="bfs", expansion_cap=XI_EXPANSION_CAP)
+    astar = informed_search(state, players, scores, algorithm="astar", expansion_cap=XI_EXPANSION_CAP)
+    comparison = compare_search(bfs, astar)
+    comparison["figure_path"] = repo_relative(comparison["figure_path"])
+
+    return {
+        "club_id": club_id,
+        "season": season,
+        "shortlist_source": source,
+        "shortlist_player_ids": ids,
+        "expansion_cap": XI_EXPANSION_CAP,
+        "uninformed": bfs,
+        "informed": astar,
+        "comparison": comparison,
+    }
+
+
+XI_CAP_SWEEP = (500, 1_000, 2_000, 5_000, 10_000)
+
+
+def run_cap_sensitivity(
+    season: int | None = None,
+    caps: tuple[int, ...] = XI_CAP_SWEEP,
+) -> pd.DataFrame:
+    """BFS and A* XI quality and node counts at each expansion cap, on the default shortlist."""
+    ids, _, players, scores = _xi_inputs(season, None)
+    state = initial_xi_state(ids)
+    rows = []
+    for cap in caps:
+        bfs = uninformed_search(state, players, scores, algorithm="bfs", expansion_cap=int(cap))
+        astar = informed_search(state, players, scores, algorithm="astar", expansion_cap=int(cap))
+        rows.append(
+            {
+                "expansion_cap": int(cap),
+                "bfs_quality": bfs["quality"],
+                "bfs_nodes": bfs["nodes_expanded"],
+                "bfs_hit_cap": bfs["hit_cap"],
+                "astar_quality": astar["quality"],
+                "astar_nodes": astar["nodes_expanded"],
+                "astar_hit_cap": astar["hit_cap"],
+            }
+        )
+    return pd.DataFrame(rows)

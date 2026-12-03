@@ -146,3 +146,7 @@ pre { overflow: auto; font-size: 0.82rem; margin: 0.4rem 0 0; }
   .sidebar { height: auto; position: static; }
   .metrics, .grid-2 { grid-template-columns: 1fr; }
 }
+
+.card img { max-width: 100%; height: auto; display: block; margin: 0.4rem 0 0.8rem; background: #fff; border-radius: 6px; }
+.card table { display: block; overflow-x: auto; }
+input[type="range"] { width: 16rem; vertical-align: middle; }

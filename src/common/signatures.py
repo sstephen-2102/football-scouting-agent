@@ -40,9 +40,6 @@ from src.modeling.sequence import (
     fit_lstm_value,
     last_k_appearance_windows,
 )
-from src.optimize.squad import export_squad
-from src.policy.bid import export_policy
-from src.search.xi import export_best_xi
 
 # (callable, owner, required parameter names)
 STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
@@ -50,9 +47,6 @@ STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
     (fit_lstm_value, "member_b", ("x_train", "y_train")),
     (fit_conv1d_value, "member_b", ("x_train", "y_train")),
     (compare_sequence_to_tabular, "member_b", ("sequence_metrics", "tabular_metrics")),
-    (export_best_xi, "member_c", ()),
-    (export_squad, "member_c", ()),
-    (export_policy, "member_c", ()),
 ]
 
 # Implemented functions retain signature checks and have behavioral tests.

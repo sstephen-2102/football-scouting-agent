@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+from src.common.config import OUTPUTS
 from src.common.exceptions import InvalidParameterError
 
 
@@ -124,3 +128,45 @@ def simplex(
         "objective_value": 0.0,
         "tableau_history": history,
     }
+
+# --- Teaching demo ----------------------------------------------------------------
+# Story (synthetic, €M): split a €4M scouting budget between forwards (x) and
+# defenders (y). Forwards cannot take more than €2M, defenders no more than €3M.
+# Value per €M is 3 for forwards and 2 for defenders. Known optimum: x=2, y=2, value 10.
+
+DEMO_OBJECTIVE = [3.0, 2.0]
+DEMO_CONSTRAINTS_A = [
+    [1.0, 1.0],  # x + y <= 4   (total budget)
+    [1.0, 0.0],  # x <= 2       (forward cap)
+    [0.0, 1.0],  # y <= 3       (defender cap)
+]
+DEMO_CONSTRAINTS_B = [4.0, 2.0, 3.0]
+DEMO_LABELS = ["forwards (€M)", "defenders (€M)"]
+
+
+def export_simplex_demo() -> Path:
+    """Solve the teaching LP and write `outputs/optimize/simplex_demo.json` (pipeline: simplex-demo)."""
+    result = simplex(DEMO_OBJECTIVE, DEMO_CONSTRAINTS_A, DEMO_CONSTRAINTS_B, maximize=True)
+    payload = {
+        "story": "Split a €4M scouting budget between forwards and defenders.",
+        "variables": DEMO_LABELS,
+        "objective": DEMO_OBJECTIVE,
+        "constraints": [
+            {"coefficients": row, "rhs": rhs, "label": label}
+            for row, rhs, label in zip(
+                DEMO_CONSTRAINTS_A,
+                DEMO_CONSTRAINTS_B,
+                ["total budget", "forward cap", "defender cap"],
+                strict=True,
+            )
+        ],
+        "status": result["status"],
+        "x": result["x"],
+        "objective_value": result["objective_value"],
+        "pivots": max(len(result["tableau_history"]) - 1, 0),  # first snapshot is the start tableau
+        "tableau_history": result["tableau_history"],
+    }
+    path = OUTPUTS / "optimize" / "simplex_demo.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path

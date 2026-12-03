@@ -240,10 +240,10 @@ Do **not** return accuracy as a headline key.
 `HistGradientBoostingRegressor` (or `GradientBoostingRegressor`). Grid on **validation** only, e.g. `max_depth ∈ {2,3,4}`, `learning_rate ∈ {0.05,0.1}`, `max_iter ∈ {100,200}`. Freeze the best val Spearman (or val RMSE on EUR). **Never** grid on test. Return the fitted model plus stash `best_params_` on the estimator.
 
 **`freeze_undervalued_threshold(val, predicted_value_eur, actual_value_eur, uplift=0.20)`**  
-On **val** rows only, compute `actual / predicted` where predicted > 0. The frozen rule is: label 1 iff `actual >= (1+uplift) * predicted`. Return `1+uplift` (i.e. `1.20`) as the multiplier used at apply time. Do not pick a different cutoff from test.
+On **val** rows only, check predicted > 0. The frozen rule (option C, agreed 1 Dec 2026) is: label 1 iff `actual * (1+uplift) <= predicted`, i.e. the market prices the player at least ~17% below what the stats justify (a bargain in the buying sense). Return `1+uplift` (i.e. `1.20`) as the multiplier used at apply time. Do not pick a different cutoff from test.
 
 **`label_undervalued(frame, predicted_value_eur, actual_value_eur, threshold)`**  
-Boolean/int series, same index. `1` if `actual >= threshold * predicted` and predicted > 0, else `0`.
+Boolean/int series, same index. `1` if `actual * threshold <= predicted` and predicted > 0, else `0`. The label compares the real next value with R1's stats-based value, so a label-1 player is one whose price is already far below what the stats justify.
 
 **`fit_undervalued_classifier(train, feature_columns, label_column="undervalued")`**  
 Labels on train must use the **val-frozen** threshold applied to R1 train predictions (or val labels only for the classifier train set — pick one, document it: recommended = score train with R1, apply frozen threshold, then fit classifier on those labels with the same features). `HistGradientBoostingClassifier` or logistic regression with `predict_proba`. Return the estimator.
@@ -404,12 +404,12 @@ If `budget_eur` is None, read `outputs/forecast/budget.json` (`budget_eur` if `u
 
 MDP for a **finite** window. Competing clubs are not agents.
 
-**State.** `position_hole` (slot or group string), `remaining_budget_eur` discretized to bins of €5m (or €10m), optional `archetype_mix` tuple of counts. `mdp_state(...)` returns a hashable tuple.
+**State.** `position_hole` (slot or group string), `remaining_budget_eur` discretized to bins of €5m (or €10m), optional `archetype_mix` tuple of counts, and `score_bin` (the offered player's `p_undervalued` in low/mid/high thirds, `-1` when unknown). The bin lets the learners see which player is on offer; without it they can only learn a budget-pacing rule. Cut points are the 1/3 and 2/3 quantiles of the validation shortlist's `p_undervalued`, fitted per hole on val only and stored in `q_table.json` so serving bins the same way. `mdp_state(...)` returns the hashable tuple `(hole, budget_bin, mix, score_bin)`.
 
 **Actions.** `("bid", "pass")`.
 
 **`reward_if_signed(player_row)`**  
-`actual_or_pred_residual = next_value_eur - pred_value` if actual exists (val replay), else `0` if you only have predictions — **preferred on val:** `next_value_eur - pred_value` (positive = undervalued). If the agent **passes**, reward `0`. If it **bids** and `cost > remaining B`, treat as pass (reward 0, state unchanged). If it bids and can pay, sign: reward = residual, subtract cost, fill the hole (next hole = another vacant group or episode end).
+`actual_or_pred_residual = pred_value - next_value_eur` if actual exists (val replay), else `0` if you only have predictions — **preferred on val:** `pred_value - next_value_eur` (positive = bargain, priced below what the stats justify; same direction as the undervalued label, option C). Negative = overpriced, which is penalised. If the agent **passes**, reward `0`. If it **bids** and `cost > remaining B`, treat as pass (reward 0, state unchanged). If it bids and can pay, sign: reward = residual, subtract cost, fill the hole (next hole = another vacant group or episode end).
 
 **`epsilon_greedy(q_values, state, epsilon)`**  
 With prob ε random action, else argmax Q(state, ·). Missing Q entries = 0.
@@ -421,16 +421,16 @@ UCB1: `Q + exploration * sqrt(ln(N+1) / (n_a+1))`.
 `Q[s,a] ← Q[s,a] + α (r + γ max_a' Q[s',a'] − Q[s,a])`. Terminal: `max Q[s']=0`. Mutate and return the table. Keys: `(state, action)`.
 
 **`greedy_by_undervalued(shortlist, remaining_budget_eur)`**  
-`"bid"` if the next player (scan by `p_undervalued` desc) has `cost <= remaining`, else `"pass"`.
+`"bid"` if the next player (scan by `p_undervalued` desc, missing scores last) has `cost <= remaining`, else `"pass"`. If `p_undervalued` is empty for the whole shortlist, rank by `pred_value` instead. `rank_by` pins the column. In `simulate_transfer_window` the greedy method sees the whole episode list ordered best score first and is passed the unseen players at each step.
 
 **`simulate_transfer_window(shortlist, budget_eur, method, n_episodes=200)`**  
-Replay shuffled val shortlists. `method` in `{"epsilon_greedy","ucb","q","greedy"}`. Return `{method, mean_return, std_return, n_episodes}`. ε = 0.1 for ε-greedy.
+Replay shortlists: shuffled arrival for the learners, score-ordered for greedy. `method` in `{"epsilon_greedy","ucb","q","greedy"}`. Return `{method, mean_return, std_return, n_episodes}`. ε = 0.1 for ε-greedy.
 
 **`compare_policies(results)`**  
 DataFrame of methods. Graph (Q6): `outputs/figures/policy_regret.png` (mean return vs greedy).
 
 **`decide_bid(player_id, remaining_budget_eur, position_hole, q_table=None)`**  
-Load q-table from artifact if `q_table` is None. Greedy on Q (ε=0) at `mdp_state(...)`. Return `{"action": "bid"|"pass", "player_id": int, "rationale": str}`. This is what FastAPI `POST /v1/policy/bid` and Streamlit Bid Policy must call once the artifact exists.
+Load q-table (format `q_table_v2`) and the per-hole score edges from the artifact if `q_table` is None, then look up the player's latest `p_undervalued` from the scores (unknown player: `InvalidParameterError`, 422). Greedy on Q (ε=0) at `mdp_state(...)` including the score bin. Return `{"action": "bid"|"pass", "player_id": int, "rationale": str}`. This is what FastAPI `POST /v1/policy/bid` and Streamlit Bid Policy must call once the artifact exists.
 
 **`export_policy()`**  
 Train Q on val episodes, evaluate four methods, write `outputs/policy/q_table.json` (JSON-serializable keys as strings) and `outputs/policy/policy_comparison.csv`.

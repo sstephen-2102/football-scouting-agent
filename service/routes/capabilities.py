@@ -1,6 +1,9 @@
 """Domain routes. They load pipeline artifacts; they never fit models."""
 
+from __future__ import annotations
+
 import json
+from typing import Any
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException
@@ -9,6 +12,11 @@ from fastapi.responses import FileResponse
 from service.deps import require_artifact
 from service.schemas import AllocateRequest, BidRequest, BidResponse, XiSearchRequest
 from src.artifacts import artifact_path
+from src.common.exceptions import InvalidParameterError
+from src.common.score_lookup import lookup_player_scores
+from src.optimize.squad import run_squad
+from src.policy.bid import decide_bid as policy_decide_bid
+from src.search.xi import run_best_xi
 
 router = APIRouter(prefix="/v1")
 
@@ -62,26 +70,48 @@ def forecast() -> dict:
 
 
 @router.get("/scores/{player_id}")
-def score_player(player_id: int) -> dict[str, int | str]:
+def score_player(player_id: int) -> dict[str, Any]:
+    """Saved predicted value and P(undervalued) per season. Read-only; 404 if the player is not scored."""
     require_artifact("scores")
-    return {"status": "ok", "player_id": player_id}
+    try:
+        rows = lookup_player_scores(player_id)
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if rows.empty:
+        raise HTTPException(status_code=404, detail=f"Player {player_id} is not in the saved scores.")
+    return {
+        "status": "ok",
+        "player_id": int(player_id),
+        "seasons": json.loads(rows.to_json(orient="records")),
+    }
 
 
 @router.post("/search/xi")
-def search_xi(body: XiSearchRequest) -> dict[str, int | str]:
+def search_xi(body: XiSearchRequest) -> dict[str, Any]:
+    """Run BFS and A* on the posted shortlist. Does not overwrite the saved artifact."""
     require_artifact("scores")
-    require_artifact("search")
-    return {"status": "ok", "club_id": body.club_id, "season": body.season}
+    try:
+        payload = run_best_xi(body.club_id, body.season, body.shortlist_player_ids)
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"status": "ok", **payload}
 
 
 @router.post("/squad/allocate")
-def allocate_squad(body: AllocateRequest) -> dict[str, float | int | str]:
-    require_artifact("forecast")
-    require_artifact("squad")
+def allocate_squad(body: AllocateRequest) -> dict[str, Any]:
+    """Run MIP and greedy under the posted budget. Does not overwrite the saved artifact."""
+    require_artifact("scores")
+    try:
+        table, manifest = run_squad(body.club_id, body.season, body.budget_eur)
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
         "status": "ok",
         "club_id": body.club_id,
+        "season": body.season,
         "budget_eur": body.budget_eur,
+        "manifest": manifest,
+        "squad": table.to_dict(orient="records"),
     }
 
 
@@ -89,29 +119,33 @@ def allocate_squad(body: AllocateRequest) -> dict[str, float | int | str]:
 def decide_bid(body: BidRequest) -> BidResponse:
     require_artifact("policy")
     require_artifact("scores")
-    return BidResponse(
-        action="undecided",
-        player_id=body.player_id,
-        rationale="Policy artifact is present; decision wiring lands with Member C.",
-    )
+    try:
+        decision = policy_decide_bid(
+            player_id=body.player_id,
+            remaining_budget_eur=body.remaining_budget_eur,
+            position_hole=body.position_hole,
+        )
+    except InvalidParameterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return BidResponse(**decision)
 
 
 @router.get("/archetypes/figure", include_in_schema=False)
 def archetype_figure() -> FileResponse:
-    return _member_a_figure("archetypes", "archetype_profiles.png")
+    return _artifact_figure("archetypes", "archetype_profiles.png")
 
 
 @router.get("/forecast/figure", include_in_schema=False)
 def forecast_figure() -> FileResponse:
-    return _member_a_figure("forecast", "stl_decompose.png")
+    return _artifact_figure("forecast", "stl_decompose.png")
 
 
 @router.get("/forecast/comparison-figure", include_in_schema=False)
 def forecast_comparison_figure() -> FileResponse:
-    return _member_a_figure("forecast", "forecast_comparison.png")
+    return _artifact_figure("forecast", "forecast_comparison.png")
 
 
-def _member_a_figure(artifact: str, filename: str) -> FileResponse:
+def _artifact_figure(artifact: str, filename: str) -> FileResponse:
     require_artifact(artifact)
     path = artifact_path(artifact).parent.parent / "figures" / filename
     if not path.is_file():
@@ -119,3 +153,50 @@ def _member_a_figure(artifact: str, filename: str) -> FileResponse:
             status_code=503, detail="The figure has not been exported yet."
         )
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/simplex")
+def simplex_demo() -> dict[str, Any]:
+    """The saved Simplex teaching demo (problem, optimum and tableau history)."""
+    require_artifact("simplex")
+    try:
+        payload = json.loads(artifact_path("simplex").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Unreadable Simplex export; rerun python -m src.pipeline simplex-demo.",
+        ) from error
+    return {**payload, "status": "ok", "solver_status": payload.get("status")}
+
+
+@router.get("/sensitivity")
+def sensitivity() -> dict[str, Any]:
+    """Saved budget and XI node-cap sweeps. The cap sweep is optional until it has been run."""
+    require_artifact("sensitivity")
+    root = artifact_path("sensitivity").parent
+    try:
+        budget = pd.read_csv(artifact_path("sensitivity"))
+        caps_path = root / "xi_cap_sensitivity.csv"
+        caps = pd.read_csv(caps_path) if caps_path.is_file() else None
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Unreadable sensitivity export; rerun python -m src.pipeline sensitivity.",
+        ) from error
+    return {
+        "status": "ok",
+        "budget": json.loads(budget.to_json(orient="records")),
+        "caps": json.loads(caps.to_json(orient="records")) if caps is not None else [],
+        "budget_figure_url": "/v1/sensitivity/budget-figure",
+        "cap_figure_url": "/v1/sensitivity/cap-figure",
+    }
+
+
+@router.get("/sensitivity/budget-figure", include_in_schema=False)
+def sensitivity_budget_figure() -> FileResponse:
+    return _artifact_figure("sensitivity", "budget_sensitivity.png")
+
+
+@router.get("/sensitivity/cap-figure", include_in_schema=False)
+def sensitivity_cap_figure() -> FileResponse:
+    return _artifact_figure("sensitivity", "xi_cap_sensitivity.png")
