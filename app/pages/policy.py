@@ -46,7 +46,12 @@ def _show_score_bins() -> None:
         )
         ranked_by = payload.get("greedy_ranked_by", {})
         if ranked_by:
-            st.caption(f"Greedy ranked candidates by: {ranked_by}")
+            signals = sorted(set(ranked_by.values()))
+            if len(signals) == 1:
+                st.caption(f"Greedy ranks candidates by {signals[0]} in every hole.")
+            else:
+                pairs = ", ".join(f"{hole} by {signal}" for hole, signal in sorted(ranked_by.items()))
+                st.caption(f"Greedy ranks candidates: {pairs}.")
 
 
 def render() -> None:
