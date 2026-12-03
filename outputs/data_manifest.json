@@ -62,6 +62,6 @@
       "sha256": "5331311c6ec68c2c7a9c22979aff7d6f6fd2cefd96201d1bcfb35998a9d244ae"
     }
   ],
-  "raw_dir": "/Users/sanjayvarghese/Cursor Projects/MS_AAI/AAI-501/football-scouting-agent/data/raw",
+  "raw_dir": "data/raw",
   "snapshot_date": "2026-07-06"
 }

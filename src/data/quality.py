@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.common.config import DATA_RAW, KAGGLE_DATASET, OUTPUTS, SNAPSHOT_DATE
+from src.common.config import DATA_RAW, KAGGLE_DATASET, OUTPUTS, SNAPSHOT_DATE, repo_relative
 from src.common.exceptions import InvalidParameterError
 
 
@@ -65,7 +65,7 @@ def write_data_manifest(
     payload = {
         "dataset": KAGGLE_DATASET,
         "snapshot_date": SNAPSHOT_DATE,
-        "raw_dir": str(directory),
+        "raw_dir": repo_relative(directory),
         "files": files,
     }
     out_root.mkdir(parents=True, exist_ok=True)

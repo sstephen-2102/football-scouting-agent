@@ -18,7 +18,7 @@ from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.common.config import OUTPUTS, RANDOM_STATE, TARGET_VALUE_UPLIFT
+from src.common.config import DATA_RAW, OUTPUTS, RANDOM_STATE, TARGET_VALUE_UPLIFT
 from src.common.exceptions import InvalidParameterError
 from src.modeling.metrics import classification_metrics, regression_metrics
 
@@ -348,5 +348,11 @@ def export_player_scores(report_split: str | None = "val") -> Path:
     scores.to_parquet(SCORES_PATH, index=False)
 
     if report_split is not None:
-        write_experiment_report(build_experiment_report(table, columns, report_split))
+        appearances = pd.read_csv(
+            DATA_RAW / "appearances.csv",
+            usecols=["player_id", "date", "minutes_played", "goals", "assists", "yellow_cards", "red_cards"],
+        )
+        write_experiment_report(
+            build_experiment_report(table, columns, report_split, appearances=appearances)
+        )
     return SCORES_PATH

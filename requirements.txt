@@ -17,3 +17,4 @@ ruff>=0.6
 kagglehub>=0.3
 duckdb>=1.1
 joblib>=1.4
+torch>=2.2  # S1 LSTM / 1D-CNN (CPU is enough)

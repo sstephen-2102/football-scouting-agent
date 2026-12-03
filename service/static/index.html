@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Football Scouting Agent</title>
-  <link rel="stylesheet" href="/static/app.css?v=3">
+  <link rel="stylesheet" href="/static/app.css?v=5">
 </head>
 <body>
   <div class="shell">
@@ -114,10 +114,16 @@
 
       <section class="page" id="page-experiments">
         <h1>Experiment Board</h1>
-        <p class="lede">Member B. R0 ridge, R1 gradient boosting, C1 undervalued classifier, S1 LSTM/1D-CNN. Locked metrics: MAE/RMSE/Spearman and PR AUC / ROC AUC / Brier — not accuracy.</p>
+        <p class="lede">Member B. R0 ridge, R1 gradient boosting, S1 LSTM / 1D-CNN, C1 undervalued classifier. Locked metrics: MAE / RMSE / Spearman and PR AUC / ROC AUC / Brier, not accuracy.</p>
         <div id="experiments-status"></div>
-        <div class="card"><p>When <code>python -m src.pipeline score</code> has written comparison tables, this page will show R0 vs R1 vs S1 on the locked test seasons.</p></div>
-        <div class="note"><h3>Methodology notes</h3><ul><li>Threshold for “undervalued” is frozen on validation residuals, never retuned on test.</li><li>Portrait CNNs are out of scope.</li></ul></div>
+        <div id="experiments-body" hidden>
+          <div id="experiments-split"></div>
+          <div class="card"><div id="experiments-table"></div></div>
+          <div class="card"><p id="experiments-verdict"></p><p class="lede" id="experiments-caveat"></p><p id="experiments-ablation"></p></div>
+          <div class="card"><h3>Permutation importance (validation RMSE rise)</h3><div id="experiments-importance"></div></div>
+          <div class="card"><div class="figures"><img id="experiments-fig-r0" alt="Error and ranking for persistence, R0, R1 and the scorecard"><img id="experiments-fig-pr" alt="Undervalued classifier: precision-recall and ROC"></div></div>
+        </div>
+        <div class="note"><h3>Methodology notes</h3><ul><li>Threshold for “undervalued” is frozen on validation residuals, never retuned on test.</li><li>Portrait CNNs are out of scope.</li><li>Negative results stay in scope: S1 currently loses to R1 on validation.</li></ul></div>
       </section>
 
       <section class="page" id="page-scores">
@@ -154,7 +160,7 @@
         <form id="squad-form">
           <label>Club ID <input name="club_id" type="number" value="11" required></label>
           <label>Season start year <input name="season" type="number" value="2024" required></label>
-          <label>Budget EUR <input name="budget_eur" type="number" min="1" step="1000000" value="80000000" required></label>
+          <label>Budget EUR <input name="budget_eur" type="number" min="1" step="any" value="80000000" required></label>
           <button type="submit">Allocate squad</button>
         </form>
         <div id="squad-result"></div>
@@ -227,6 +233,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

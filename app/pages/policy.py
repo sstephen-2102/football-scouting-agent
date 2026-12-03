@@ -41,7 +41,7 @@ def _show_score_bins() -> None:
                     if len(values) == 2
                 ]
             ),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         ranked_by = payload.get("greedy_ranked_by", {})
@@ -62,7 +62,7 @@ def render() -> None:
         if comparison_path.is_file():
             st.subheader("Policy Comparison (held-out test shortlist)")
             st.dataframe(
-                pd.read_csv(comparison_path), use_container_width=True, hide_index=True
+                pd.read_csv(comparison_path), width="stretch", hide_index=True
             )
         fig_path = OUTPUTS / "figures" / "policy_regret.png"
         if fig_path.is_file():

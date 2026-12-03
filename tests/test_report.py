@@ -92,3 +92,37 @@ def test_only_a_test_report_writes_the_canonical_names(report: dict, tmp_path) -
 def test_scores_export_defaults_to_the_validation_report() -> None:
     default = inspect.signature(export_player_scores).parameters["report_split"].default
     assert default == "val"
+
+
+def _toy_appearances(table: pd.DataFrame, seed: int = 5) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    rows = []
+    for player_id in table["player_id"].unique():
+        for _ in range(12):
+            year = int(rng.integers(2018, 2024))
+            date = f"{year}-{int(rng.integers(1, 13)):02d}-{int(rng.integers(1, 28)):02d}"
+            rows.append(
+                (player_id, date, float(rng.integers(0, 91)), float(rng.integers(0, 3)), float(rng.integers(0, 2)), 0.0, 0.0)
+            )
+    return pd.DataFrame(
+        rows,
+        columns=["player_id", "date", "minutes_played", "goals", "assists", "yellow_cards", "red_cards"],
+    )
+
+
+def test_report_adds_s1_rows_on_the_same_players_when_appearances_are_given(monkeypatch) -> None:
+    import src.modeling.sequence as sequence
+
+    monkeypatch.setattr(sequence, "EPOCHS", 3)  # the wiring is under test, not the fit
+    table = _toy_experiment_table()
+    report = build_experiment_report(table, ridge_feature_columns(), "val", appearances=_toy_appearances(table))
+    comparison = report["comparison"]
+    assert {"S1_LSTM", "S1_Conv1D", "S1_LSTM_plus_tabular"} <= set(comparison.index)
+    assert comparison.loc["S1_LSTM", "n"] == comparison.loc["R1", "n"] == 30
+    assert comparison.loc["S1_LSTM_plus_tabular", "n"] == 30
+    assert report["params"]["S1_vs_R1"] in {"S1", "R1", "tie"}
+    assert report["params"]["S1_plus_tabular_vs_R1"] in {"S1", "R1", "tie"}
+
+
+def test_report_without_appearances_has_no_s1_rows(report: dict) -> None:
+    assert not any(name.startswith("S1") for name in report["comparison"].index)

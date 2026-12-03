@@ -34,7 +34,7 @@ def render() -> None:
             pred_value_eur=rows["pred_value"].round(0).astype("int64"),
             p_undervalued=rows["p_undervalued"].round(3),
         )[["season", "split", "pred_value_eur", "p_undervalued"]]
-        st.dataframe(shown, use_container_width=True, hide_index=True)
+        st.dataframe(shown, width="stretch", hide_index=True)
     show_warnings(
         [
             "Predicted value is the R1 gradient-boosting output; P(undervalued) comes from the C1 classifier.",

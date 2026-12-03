@@ -43,10 +43,6 @@ from src.modeling.sequence import (
 
 # (callable, owner, required parameter names)
 STUBS: list[tuple[Callable[..., object], str, tuple[str, ...]]] = [
-    (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
-    (fit_lstm_value, "member_b", ("x_train", "y_train")),
-    (fit_conv1d_value, "member_b", ("x_train", "y_train")),
-    (compare_sequence_to_tabular, "member_b", ("sequence_metrics", "tabular_metrics")),
 ]
 
 # Implemented functions retain signature checks and have behavioral tests.
@@ -69,4 +65,8 @@ IMPLEMENTED = [
     (export_forecast, "member_a", ()),
     (permutation_importance_table, "member_b", ("model", "features", "target")),
     (select_scorecard_features, "member_b", ("importance",)),
+    (last_k_appearance_windows, "member_b", ("appearances", "player_seasons")),
+    (fit_lstm_value, "member_b", ("x_train", "y_train")),
+    (fit_conv1d_value, "member_b", ("x_train", "y_train")),
+    (compare_sequence_to_tabular, "member_b", ("sequence_metrics", "tabular_metrics")),
 ]

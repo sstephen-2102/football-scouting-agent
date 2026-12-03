@@ -44,7 +44,7 @@ def render() -> None:
                 pd.DataFrame(
                     [{"slot": slot, "player_id": pid} for slot, pid in xi.items()]
                 ),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 

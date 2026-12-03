@@ -19,5 +19,5 @@ def render() -> None:
     table = pd.DataFrame(
         [{"axis": axis, "this project": text} for axis, text in ten_environment_dimensions().items()]
     )
-    st.dataframe(table, hide_index=True, use_container_width=True)
+    st.dataframe(table, hide_index=True, width="stretch")
     st.info(DISCLAIMER)

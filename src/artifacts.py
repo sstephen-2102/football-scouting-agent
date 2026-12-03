@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.common.config import OUTPUTS
+from src.common.config import OUTPUTS, repo_relative
 
 ARTIFACTS: dict[str, dict[str, str]] = {
     "split": {
@@ -66,7 +66,7 @@ def artifact_status() -> dict[str, dict[str, str | bool]]:
         path = OUTPUTS / spec["path"]
         status[name] = {
             "ready": path.is_file(),
-            "path": str(path),
+            "path": repo_relative(path),
             "owner": spec["owner"],
             "producer": spec["producer"],
         }

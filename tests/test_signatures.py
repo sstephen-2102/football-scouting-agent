@@ -51,8 +51,8 @@ def test_stub_signature_and_not_built(function, owner, required) -> None:
 def test_registry_covers_unique_callables() -> None:
     names = [function.__name__ for function, _, _ in STUBS + IMPLEMENTED]
     assert len(names) == len(set(names))
-    # Floor shrinks as A/B/C implement stubs; keep only a non-empty registry check.
-    assert len(STUBS) >= 3
+    # Every planned function now has a body; STUBS may be empty. Keep the floor on IMPLEMENTED.
+    assert len(IMPLEMENTED) >= 20
     assert "load_table" not in names
     assert "build_player_season_table" not in names
 
