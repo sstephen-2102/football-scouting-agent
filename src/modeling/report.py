@@ -17,7 +17,13 @@ from src.modeling.importance import (
     permutation_importance_table,
     select_scorecard_features,
 )
-from src.modeling.metrics import classification_metrics
+from src.modeling.metrics import classification_metrics, regression_metrics
+from src.modeling.sequence import (
+    compare_sequence_to_tabular,
+    fit_conv1d_value,
+    fit_lstm_value,
+    last_k_appearance_windows,
+)
 from src.modeling.value import (
     add_labels_from_model,
     compare_value_models,
@@ -40,12 +46,34 @@ def _euros(model: Any, table: pd.DataFrame, columns: list[str]) -> pd.Series:
     return pd.Series(np.clip(np.expm1(log_prediction), 0, None), index=table.index)
 
 
+def sequence_setups(
+    appearances: pd.DataFrame,
+    table: pd.DataFrame,
+    split: str,
+) -> dict[str, dict]:
+    """S1 LSTM and 1D-CNN on the same player-seasons as R1, fitted on train, scored on `split`."""
+    train = table[table["split"] == "train"]
+    scored = table[table["split"] == split]
+    train_windows, train_target = last_k_appearance_windows(appearances, train)
+    scored_windows, scored_target = last_k_appearance_windows(appearances, scored)
+    setups: dict[str, dict] = {}
+    for name, fit in (("S1_LSTM", fit_lstm_value), ("S1_Conv1D", fit_conv1d_value)):
+        model = fit(train_windows, train_target.to_numpy())
+        predicted = pd.Series(np.clip(np.expm1(model.predict(scored_windows)), 0, None), index=scored_target.index)
+        setups[name] = regression_metrics(table.loc[scored_target.index, "next_value_eur"], predicted)
+    return setups
+
+
 def build_experiment_report(
-    table: pd.DataFrame, feature_columns: list[str], split: str
+    table: pd.DataFrame,
+    feature_columns: list[str],
+    split: str,
+    appearances: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Fit every setup on train, choose settings on val, and score them on `split`.
 
     Use split="val" while building; split="test" is opened once, in the final run.
+    Pass `appearances` to add the S1 sequence setups; without it the report has no S1 rows.
     """
     # Piece 1: guard the split
     if split not in REPORT_SPLITS:
@@ -72,6 +100,13 @@ def build_experiment_report(
         table, _euros(r1_last, table, last_columns), split
     )
     params["R1_plus_last_value"] = r1_last.best_params_
+
+    # Piece 2b: S1 sequence setups on the same player-seasons as R1 (only with appearances)
+    if appearances is not None:
+        results.update(sequence_setups(appearances, table, split))
+        params["S1_vs_R1"] = compare_sequence_to_tabular(results["S1_LSTM"], results["R1"])[
+            "winner"
+        ]
 
     # Piece 3: importance on validation, then the scorecard ridge on the top fields
     importance = permutation_importance_table(r1, val[feature_columns], val["log_next_value"])
