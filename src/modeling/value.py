@@ -330,10 +330,11 @@ def fit_r1_and_c1(
     return r1, c1, threshold
 
 
-def export_player_scores(report_split: str | None = "test") -> Path:
+def export_player_scores(report_split: str | None = "val") -> Path:
     """Write the scores file, plus the experiment report on `report_split` (pipeline: score).
 
-    The scores never depend on the report. Pass report_split="val" while building, or None to skip.
+    Default "val" writes *_val files. Only the final run passes "test", which writes the
+    canonical files. None skips the report. The scores never depend on the report.
     """
     from src.modeling.report import build_experiment_report, write_experiment_report
 
