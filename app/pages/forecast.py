@@ -1,5 +1,3 @@
-"""Member A — forecast lab."""
-
 """Member A's artifact-only forecast lab."""
 
 import json

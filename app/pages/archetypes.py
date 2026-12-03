@@ -1,6 +1,4 @@
-"""Member A — clustering lab."""
-
-"""Member A's artifact-only archetype lab."""
+"""Member A's artifact-only archetype lab (clustering)."""
 
 import json
 
