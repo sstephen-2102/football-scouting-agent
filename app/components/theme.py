@@ -27,6 +27,8 @@ section[data-testid="stSidebar"] { background: var(--sidebar); }
 section[data-testid="stSidebar"] * { color: var(--sidebar-ink); }
 /* Brand first, then the grouped nav (Streamlit puts sidebar content after the nav by default). */
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"] { display: flex; flex-direction: column; }
+/* Keep the brand block and nav groups at their natural height so they cannot overlap. */
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] > * { flex-shrink: 0 !important; }
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"] > div:has(.brand) { order: -1; }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding: 0 !important; min-height: 0 !important; }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] { gap: 0 !important; }
