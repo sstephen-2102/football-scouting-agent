@@ -98,10 +98,15 @@
         <h1>Archetype Lab</h1>
         <p class="lede">Member A. Cluster train players from rolling stats without market value in the fit, then profile clusters by later value and position.</p>
         <div id="archetypes-status"></div>
-        <div class="card">
-          <p>When <code>python -m src.pipeline cluster</code> has written labels, this page will show cluster profiles (goals/90, assists/90, cards/90, minutes, age, later median value).</p>
+        <div id="archetypes-body" hidden>
+          <div class="card"><div id="archetypes-cards"></div></div>
+          <div class="card"><h3>Group profiles (original units)</h3><div id="archetypes-profiles"></div></div>
+          <div class="card"><div class="figures"><img id="archetypes-fig-profiles" alt="Archetype profiles"></div></div>
+          <div class="card"><h3>Training-only method comparison</h3><div id="archetypes-comparison"></div><p class="lede" id="archetypes-comparison-note"></p></div>
+          <div class="card"><div class="figures"><img id="archetypes-fig-comparison" alt="Clustering method comparison"></div></div>
+          <div class="card"><h3>Labelled player-seasons (preview)</h3><p class="lede" id="archetypes-preview-note"></p><div id="archetypes-players"></div></div>
         </div>
-        <div class="note"><h3>Methodology notes</h3><ul><li>Fit on train rolling stats only.</li><li>Value is used after the fact to profile clusters, never inside k-means / GMM.</li></ul></div>
+        <div class="note"><h3>Methodology notes</h3><ul><li>Imputation, scaling and clustering fit on training rows only.</li><li>Value is used after the fact to profile groups, never inside k-means / GMM. Group IDs are identifiers, not rankings.</li><li>These basic appearance statistics do not establish detailed tactical roles such as pressing ability.</li></ul></div>
       </section>
 
       <section class="page" id="page-forecast">
@@ -237,6 +242,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>
