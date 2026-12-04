@@ -296,7 +296,7 @@ Bland, R. G. (1977). New finite pivoting rules for the simplex method. *Mathemat
 
 Breiman, L. (2001). Random forests. *Machine Learning, 45*(1), 5–32. https://doi.org/10.1023/A:1010933404324
 
-Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review, 78*(1), 1–3.
+Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review, 78*(1), 1–3. https://doi.org/10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2
 
 Cleveland, R. B., Cleveland, W. S., McRae, J. E., & Terpenning, I. (1990). STL: A seasonal-trend decomposition procedure based on loess. *Journal of Official Statistics, 6*(1), 3–73.
 
@@ -306,7 +306,7 @@ Davies, D. L., & Bouldin, D. W. (1979). A cluster separation measure. *IEEE Tran
 
 *Football data from Transfermarkt* [Data set]. (2026). Kaggle. https://www.kaggle.com/datasets/davidcariboo/player-scores
 
-Forrest, J., & Lougee-Heimer, R. (2005). CBC user guide. In *INFORMS tutorials in operations research* (pp. 257–277). INFORMS.
+Forrest, J., & Lougee-Heimer, R. (2005). CBC user guide. In *INFORMS tutorials in operations research* (pp. 257–277). INFORMS. https://doi.org/10.1287/educ.1053.0020
 
 Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *The Annals of Statistics, 29*(5), 1189–1232. https://doi.org/10.1214/aos/1013203451
 
