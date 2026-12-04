@@ -38,7 +38,7 @@ A Football Scouting Agent: Archetypes, Value Models, and Budget-Constrained Deci
 
 # Purpose and Agent Design
 
-A sporting director faces a chain of connected questions. What kinds of players exist? What is a player worth given what he does on the pitch? Which eleven should we field, and how should a limited budget be split across positions and bids? We built one software agent that answers each question with a method from AAI-501 and passes its output to the next stage. We treat the scouting task as an intelligent agent problem (Russell & Norvig, 2021), defined by a performance measure, environment, actuators, and sensors (PEAS; Table 1).
+A sporting director faces a chain of connected questions. What kinds of players exist? What is a player worth given what he does on the pitch? Which eleven should we field, and how should a limited budget be split across positions and bids? We built one software agent that answers each question with a method from AAI-501 and passes its output to the next stage. We treat the scouting task as an intelligent agent problem, defined by a performance measure, environment, actuators, and sensors (PEAS; Table 1).
 
 **Table 1**
 
@@ -55,7 +55,7 @@ The environment is partially observable (wages, injuries, and bids are hidden), 
 
 The report follows the agent's pipeline. Arunava Banerjee built the data freeze, the archetype clustering, and the weekly goals forecast. Binish Hamdani built the value models, the sequence network, and the undervalued classifier. Sanjay Varghese Stephen built the XI search, the Simplex and integer programs, and the bid policy, and he integrated the services. Each of the seven course modules appears in one stage: agents, heuristic search, linear and integer programming, supervised and unsupervised learning, time series, deep learning for sequences, and reinforcement learning.
 
-Valuation studies guided the design. Müller et al. (2017) showed that data-driven estimates can move beyond crowd judgments, and He et al. (2015) linked performance data to market value. Transfermarkt values are crowd-informed estimates, not clearing prices, so we report research scores, not transfer advice.
+Valuation studies guided the design. Müller et al. (2017) showed that data-driven estimates can move beyond crowd judgments. Transfermarkt values are crowd-informed estimates, not clearing prices, so we report research scores, not transfer advice.
 
 # Data, Freeze, and Leakage
 
@@ -110,7 +110,7 @@ Archetypes still differ in value (Table 3, Figure 1). Median later value runs fr
 
 # Forecasting League Scoring
 
-The forecast turns a time series into a planning input. We summed Big-5 goals by week (weeks ending Sunday, July 2018 to June 2026, 419 weeks including summer weeks with zero goals) and decomposed the series with seasonal-trend decomposition by loess, with a 52-week period (Cleveland et al., 1990), using statsmodels (Seabold & Perktold, 2010). We fitted additive Holt-Winters smoothing (Holt, 2004; Winters, 1960) and ARIMA(1,1,1) (Hyndman & Athanasopoulos, 2021) on weeks through June 2023, chose the model on the 2023/24 validation weeks, and then confirmed it on 2024/25.
+The forecast turns a time series into a planning input. We summed Big-5 goals by week (weeks ending Sunday, July 2018 to June 2026, 419 weeks including summer weeks with zero goals) and decomposed the series with seasonal-trend decomposition by loess, with a 52-week period (Cleveland et al., 1990), using statsmodels (Seabold & Perktold, 2010). We fitted additive Holt-Winters smoothing (Holt, 2004; Winters, 1960) and ARIMA(1,1,1) on weeks through June 2023, chose the model on the 2023/24 validation weeks, and then confirmed it on 2024/25.
 
 The headline error is mean absolute error (MAE) and root mean squared error (RMSE) in goals per week. A mean absolute percentage error (MAPE) over all weeks is meaningless here: summer weeks have zero goals, which makes the all-week test MAPE about 1,050%. We therefore report MAPE only for weeks with at least one fixture, as a secondary figure.
 
@@ -139,7 +139,7 @@ We also mapped the forecast to an illustrative €80M-anchored budget (€82.2M)
 
 The value models answer what a player's statistics justify. All use season aggregates and one-hot position, plus the last valuation where stated. We tuned only on validation and opened the test split once.
 
-We compared four setups. Persistence carries the last valuation forward as the prediction and sets the bar. R0 is ridge regression (Hoerl & Kennard, 1970; Pedregosa et al., 2011) on log value, and R1 is gradient boosting (Friedman, 2001) with depth, learning rate, and iterations chosen on validation (depth 3, learning rate 0.1, 200 iterations). R1 plus last value adds the last valuation as a feature. We report MAE, RMSE, and Spearman correlation, not accuracy, and we do not report R² alone.
+We compared four setups. Persistence carries the last valuation forward as the prediction and sets the bar. R0 is ridge regression (Hoerl & Kennard, 1970) on log value, and R1 is gradient boosting (Friedman, 2001) with depth, learning rate, and iterations chosen on validation (depth 3, learning rate 0.1, 200 iterations). R1 plus last value adds the last valuation as a feature. We report MAE, RMSE, and Spearman correlation, not accuracy, and we do not report R² alone.
 
 **Table 5**
 
@@ -233,7 +233,7 @@ A\* completes an eleven; BFS spends the same budget on shallow partial assignmen
 
 We first wrote the simplex method by hand, with Bland's rule against cycling (Bland, 1977; Dantzig, 1963). The teaching problem splits a budget between forwards and defenders: maximise 3 × forwards + 2 × defenders (in €M) subject to total spend at most 4, forwards at most 2, and defenders at most 3. The tableau method reaches two forwards and two defenders, with value 10, in two pivots. It is sized to follow by hand and is not the squad optimiser.
 
-The squad is a binary integer program with one variable per shortlisted player. It maximises the sum of predicted value, subject to exactly eleven starters, spend within the budget *B*, and position minima of 1 goalkeeper, 4 defenders, 3 midfielders, and 3 forwards. We solved it with PuLP (Mitchell et al., 2011) and the CBC solver (Forrest & Lougee-Heimer, 2005). Cost is the last valuation on or before the cutoff, an ask proxy and not a transfer fee. We set *B* to €326.0M, the cheapest budget that admits a legal squad on the validation shortlist, because the forecast budget is unstable. The comparison is a greedy rule that buys the highest predicted values first.
+The squad is a binary integer program with one variable per shortlisted player. It maximises the sum of predicted value, subject to exactly eleven starters, spend within the budget *B*, and position minima of 1 goalkeeper, 4 defenders, 3 midfielders, and 3 forwards. We solved it with PuLP (Mitchell & O'Sullivan, n.d.) and the CBC solver (Forrest & Lougee-Heimer, 2005). Cost is the last valuation on or before the cutoff, an ask proxy and not a transfer fee. We set *B* to €326.0M, the cheapest budget that admits a legal squad on the validation shortlist, because the forecast budget is unstable. The comparison is a greedy rule that buys the highest predicted values first.
 
 **Table 9**
 
@@ -248,7 +248,7 @@ Greedy spends on the most valuable players first and runs out of budget after fo
 
 # Bidding as a Markov Decision Process
 
-A transfer window offers shortlisted players one at a time for one of four holes (goalkeeper, defender, midfielder, forward). At each offer the agent bids or passes (Bellman, 1957; Sutton & Barto, 2018). A bid pays the player's ask from the remaining budget. The reward is the bargain residual, predicted value minus realised next value, which is positive when a player is bought below what the statistics justify. A pass pays nothing. The state is the hole, the budget in €5M bins, the archetype mix, and the offered player's `p_undervalued` in terciles. The tercile cut points are fitted per hole on the validation shortlist and stored with the Q-table. Without that score bin, a learner cannot tell a bargain from an overpriced player.
+A transfer window offers shortlisted players one at a time for one of four holes (goalkeeper, defender, midfielder, forward). At each offer the agent bids or passes (Bellman, 1957/2003; Sutton & Barto, 2018). A bid pays the player's ask from the remaining budget. The reward is the bargain residual, predicted value minus realised next value, which is positive when a player is bought below what the statistics justify. A pass pays nothing. The state is the hole, the budget in €5M bins, the archetype mix, and the offered player's `p_undervalued` in terciles. The tercile cut points are fitted per hole on the validation shortlist and stored with the Q-table. Without that score bin, a learner cannot tell a bargain from an overpriced player.
 
 We compare four policies. The ε-greedy policy (ε = 0.1) acts on a frozen trained table. UCB (Auer et al., 2002) adds an exploration bonus. Online Q-learning (Watkins & Dayan, 1992) uses α = 0.1 and γ = 0.9. A greedy baseline sees the whole shortlist ordered by `p_undervalued`. The learners train on the validation shortlist for 200 episodes per hole and are evaluated on the test shortlist for 200 episodes.
 
@@ -286,33 +286,33 @@ Greedy wins three holes (Figure 5). In the goalkeeper hole it loses €27.7M per
 # References
 
 ::: {custom-style="Reference"}
-Arthur, D., & Vassilvitskii, S. (2007). k-means++: The advantages of careful seeding. In *Proceedings of the Eighteenth Annual ACM-SIAM Symposium on Discrete Algorithms* (pp. 1027–1035). Society for Industrial and Applied Mathematics.
+Arthur, D., & Vassilvitskii, S. (2007). k-means++: The advantages of careful seeding. In *Proceedings of the Eighteenth Annual ACM-SIAM Symposium on Discrete Algorithms*. Society for Industrial and Applied Mathematics.
 
 Auer, P., Cesa-Bianchi, N., & Fischer, P. (2002). Finite-time analysis of the multiarmed bandit problem. *Machine Learning, 47*(2–3), 235–256. https://doi.org/10.1023/A:1013689704352
 
-Bellman, R. (1957). *Dynamic programming*. Princeton University Press.
+Bellman, R. (2003). *Dynamic programming*. Dover Publications. (Original work published 1957)
 
 Bland, R. G. (1977). New finite pivoting rules for the simplex method. *Mathematics of Operations Research, 2*(2), 103–107. https://doi.org/10.1287/moor.2.2.103
 
 Breiman, L. (2001). Random forests. *Machine Learning, 45*(1), 5–32. https://doi.org/10.1023/A:1010933404324
 
-Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review, 78*(1), 1–3.
+Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review, 78*(1), 1–3. https://doi.org/10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2
 
-Cleveland, R. B., Cleveland, W. S., McRae, J. E., & Terpenning, I. (1990). STL: A seasonal-trend decomposition procedure based on loess. *Journal of Official Statistics, 6*(1), 3–73.
+Cleveland, R. B., Cleveland, W. S., McRae, J. E., & Terpenning, I. (1990). STL: A seasonal-trend decomposition procedure based on loess. *Journal of Official Statistics, 6*, 3–73.
 
 Dantzig, G. B. (1963). *Linear programming and extensions*. Princeton University Press.
 
 Davies, D. L., & Bouldin, D. W. (1979). A cluster separation measure. *IEEE Transactions on Pattern Analysis and Machine Intelligence, PAMI-1*(2), 224–227. https://doi.org/10.1109/TPAMI.1979.4766909
 
+FastAPI (Version 0.162.0) [Computer software]. (n.d.). https://fastapi.tiangolo.com
+
 *Football data from Transfermarkt* [Data set]. (2026). Kaggle. https://www.kaggle.com/datasets/davidcariboo/player-scores
 
-Forrest, J., & Lougee-Heimer, R. (2005). CBC user guide. In *INFORMS tutorials in operations research* (pp. 257–277). INFORMS.
+Forrest, J., & Lougee-Heimer, R. (2005). CBC user guide. In *INFORMS tutorials in operations research* (pp. 257–277). INFORMS. https://doi.org/10.1287/educ.1053.0020
 
 Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *The Annals of Statistics, 29*(5), 1189–1232. https://doi.org/10.1214/aos/1013203451
 
 Hart, P. E., Nilsson, N. J., & Raphael, B. (1968). A formal basis for the heuristic determination of minimum cost paths. *IEEE Transactions on Systems Science and Cybernetics, 4*(2), 100–107. https://doi.org/10.1109/TSSC.1968.300136
-
-He, M., Cachucho, R., & Knobbe, A. (2015). Football player's performance and market value. In *Proceedings of the 2nd Workshop on Sports Analytics* (pp. 1–9).
 
 Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. *Neural Computation, 9*(8), 1735–1780. https://doi.org/10.1162/neco.1997.9.8.1735
 
@@ -320,27 +320,25 @@ Hoerl, A. E., & Kennard, R. W. (1970). Ridge regression: Biased estimation for n
 
 Holt, C. C. (2004). Forecasting seasonals and trends by exponentially weighted moving averages. *International Journal of Forecasting, 20*(1), 5–10. https://doi.org/10.1016/j.ijforecast.2003.09.015
 
-Hyndman, R. J., & Athanasopoulos, G. (2021). *Forecasting: Principles and practice* (3rd ed.). OTexts. https://otexts.com/fpp3/
-
 Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. In *Proceedings of the 3rd International Conference on Learning Representations*.
 
-Mitchell, S., O'Sullivan, M., & Dunning, I. (2011). *PuLP: A linear programming toolkit for Python* [Technical report]. University of Auckland.
+Mitchell, S., & O'Sullivan, M. (n.d.). *PuLP* (Version 3.3.2) [Computer software]. https://coin-or.github.io/pulp/
 
 Müller, O., Simons, A., & Weinmann, M. (2017). Beyond crowd judgments: Data-driven estimation of market value in association football. *European Journal of Operational Research, 263*(2), 611–624. https://doi.org/10.1016/j.ejor.2017.05.005
 
-Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., Killeen, T., Lin, Z., Gimelshein, N., Antiga, L., Desmaison, A., Köpf, A., Yang, E., DeVito, Z., Raison, M., Tejani, A., Chilamkurthy, S., Steiner, B., Fang, L., … Chintala, S. (2019). PyTorch: An imperative style, high-performance deep learning library. In *Advances in Neural Information Processing Systems* (Vol. 32, pp. 8024–8035).
+Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., Killeen, T., Lin, Z., Gimelshein, N., Antiga, L., Desmaison, A., Köpf, A., Yang, E., DeVito, Z., Raison, M., Tejani, A., Chilamkurthy, S., Steiner, B., Fang, L., … Chintala, S. (2019). PyTorch: An imperative style, high-performance deep learning library. In *Advances in Neural Information Processing Systems* (Vol. 32).
 
 Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., & Duchesnay, É. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research, 12*, 2825–2830.
 
 Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation and validation of cluster analysis. *Journal of Computational and Applied Mathematics, 20*, 53–65. https://doi.org/10.1016/0377-0427(87)90125-7
-
-Russell, S., & Norvig, P. (2021). *Artificial intelligence: A modern approach* (4th ed.). Pearson.
 
 Saito, T., & Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. *PLOS ONE, 10*(3), Article e0118432. https://doi.org/10.1371/journal.pone.0118432
 
 Seabold, S., & Perktold, J. (2010). Statsmodels: Econometric and statistical modeling with Python. In *Proceedings of the 9th Python in Science Conference* (pp. 92–96).
 
 Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I., & Salakhutdinov, R. (2014). Dropout: A simple way to prevent neural networks from overfitting. *Journal of Machine Learning Research, 15*, 1929–1958.
+
+Streamlit (Version 1.66.1) [Computer software]. (n.d.). https://streamlit.io
 
 Sutton, R. S., & Barto, A. G. (2018). *Reinforcement learning: An introduction* (2nd ed.). MIT Press.
 
@@ -378,4 +376,4 @@ python -m src.pipeline simplex-demo    # teaching Simplex
 python -m src.pipeline sensitivity     # cap and budget sweeps
 ```
 
-The Streamlit and FastAPI interfaces only read these artefacts; they never train a model. The test suite uses synthetic frames and does not need the Kaggle files. Software: Python, scikit-learn (Pedregosa et al., 2011), statsmodels (Seabold & Perktold, 2010), PyTorch (Paszke et al., 2019), PuLP (Mitchell et al., 2011), Streamlit, and FastAPI.
+The Streamlit and FastAPI interfaces only read these artefacts; they never train a model. The test suite uses synthetic frames and does not need the Kaggle files. Software: Python, scikit-learn (Pedregosa et al., 2011), statsmodels (Seabold & Perktold, 2010), PyTorch (Paszke et al., 2019), PuLP (Mitchell & O'Sullivan, n.d.), Streamlit and FastAPI (Streamlit, n.d.; FastAPI, n.d.).
