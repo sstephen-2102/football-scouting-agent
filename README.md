@@ -105,6 +105,15 @@ Missing artifacts return **503** with `owner` and the producer command.
 | Member B | Binish Hamdani | Value models, sequence net, `GET /v1/scores/{id}` |
 | Member C | Sanjay Varghese Stephen | XI search, MIP, policy, remaining POST routes, service wiring |
 
+## Member A pipeline (archetypes, forecast)
+
+```text
+python -m src.pipeline cluster        # outputs/clustering/archetype_labels.parquet
+python -m src.pipeline forecast       # outputs/forecast/budget.json, model_comparison.csv, series.csv, future_forecast.csv
+```
+
+The forecast headline error is MAE and RMSE in goals per week. Model choice uses 2023/24 validation MAE. MAPE is reported on fixture weeks only (weeks with a Big-5 fixture); off-weeks have zero goals and would dominate an all-week MAPE. The budget is always unstable by policy, so Squad Builder uses your own `budget_eur`.
+
 ## Member C pipeline (search, squad, policy)
 
 Needs the scores from Member B (`python -m src.pipeline score`). Then:

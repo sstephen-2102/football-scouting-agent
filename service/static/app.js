@@ -288,6 +288,38 @@ async function renderExperiments() {
   document.getElementById("experiments-fig-pr").src = report.figure_urls.pr_roc;
 }
 
+async function renderForecast() {
+  const response = await api("/v1/forecast");
+  if (!response.ok) return showNotReady("forecast", response);
+  const f = response.body;
+  document.getElementById("forecast-body").hidden = false;
+  const pct = (value) => (value === null || value === undefined ? "-" : `${(Number(value) * 100).toFixed(1)}%`);
+  const num = (value, digits = 1) => (value === null || value === undefined ? "-" : Number(value).toFixed(digits));
+  document.getElementById("forecast-cards").innerHTML = `
+    <div class="metrics">
+      <div class="metric"><div class="label">Selected model</div><div class="value">${escapeHtml(String(f.selected_model).replace(/_/g, " "))}</div></div>
+      <div class="metric"><div class="label">Test MAE (goals / week)</div><div class="value">${num(f.test_mae)}</div></div>
+      <div class="metric"><div class="label">Test MAPE, fixture weeks</div><div class="value">${pct(f.mape)}</div></div>
+      <div class="metric"><div class="label">Implied budget (illustrative)</div><div class="value">${f.budget_eur === undefined ? "-" : `€${millions(f.budget_eur, 1)}M`}</div></div>
+    </div>
+    <p>${escapeHtml(f.unstable ? "Unstable by policy: Squad Builder uses your budget, not the forecast." : "Forecast budget in use.")}</p>
+    <p class="lede">Model chosen on 2023/24 validation MAE (${num(f.val_mae)} goals per week). Test window 2024/25 is for confirmation.</p>`;
+  const columns = ["Model", "Val MAE", "Test MAE", "Test RMSE", "Val MAPE (fixture weeks)", "Test MAPE (fixture weeks)"];
+  const rows = (f.comparison ?? []).map((row) => [
+    row.model,
+    num(row.val_mae),
+    num(row.test_mae),
+    num(row.test_rmse),
+    pct(row.val_mape_fixture_weeks),
+    pct(row.test_mape_fixture_weeks),
+  ]);
+  const table = tableHtml(columns, rows);
+  document.getElementById("forecast-table").innerHTML =
+    `<table><thead>${table.head}</thead><tbody>${table.body}</tbody></table>`;
+  document.getElementById("forecast-fig-stl").src = f.figure_url;
+  document.getElementById("forecast-fig-cmp").src = f.comparison_figure_url;
+}
+
 async function renderSensitivity() {
   const response = await api("/v1/sensitivity");
   if (!response.ok) return showNotReady("sensitivity", response);
@@ -407,6 +439,7 @@ async function render() {
   if (page === "simplex") await renderSimplex();
   if (page === "sensitivity") await renderSensitivity();
   if (page === "experiments") await renderExperiments();
+  if (page === "forecast") await renderForecast();
 }
 
 window.addEventListener("hashchange", render);

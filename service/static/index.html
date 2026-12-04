@@ -108,8 +108,12 @@
         <h1>Forecast Lab</h1>
         <p class="lede">Member A. Weekly Big-5 goals with STL, Holt-Winters, and ARIMA. Optional map into budget <em>B</em>.</p>
         <div id="forecast-status"></div>
-        <div class="card"><p>When <code>python -m src.pipeline forecast</code> has written <code>budget.json</code>, this page will show holdout MAPE and the implied transfer budget.</p></div>
-        <div class="note"><h3>Methodology notes</h3><ul><li>If the series is unstable, keep <em>B</em> as a user input on Squad Builder and still report the forecast.</li></ul></div>
+        <div id="forecast-body" hidden>
+          <div class="card"><div id="forecast-cards"></div></div>
+          <div class="card"><h3>Model comparison (goals per week)</h3><div id="forecast-table"></div></div>
+          <div class="card"><div class="figures"><img id="forecast-fig-stl" alt="STL decomposition of weekly goals"><img id="forecast-fig-cmp" alt="Holt-Winters and ARIMA against the holdout"></div></div>
+        </div>
+        <div class="note"><h3>Methodology notes</h3><ul><li>Headline error is MAE and RMSE in goals per week. Model choice uses 2023/24 validation MAE.</li><li>MAPE is reported on fixture weeks only (weeks with a Big-5 fixture). Off-weeks have zero goals and would dominate an all-week MAPE.</li><li>The budget is always unstable by policy. It is illustrative, so keep <em>B</em> as a user input on Squad Builder.</li></ul></div>
       </section>
 
       <section class="page" id="page-experiments">
@@ -233,6 +237,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

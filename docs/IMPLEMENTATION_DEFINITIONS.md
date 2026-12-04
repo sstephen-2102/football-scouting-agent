@@ -167,7 +167,7 @@ Filter Big-5. Sum `goals` by week ending Sunday (`W-SUN`). `pd.Series` named `go
 **`decompose_stl(series, period=52)`**  
 `statsmodels.tsa.seasonal.STL`. Return `{"observed", "trend", "seasonal", "resid"}` as Series. Save `outputs/figures/stl_decompose.png`.
 
-**Train / holdout cut:** last week of June 2023 (end of train seasons) is the last train week. Weeks after that through June 2025 are holdout for MAPE. Do not tune on 2024/25 test weeks if you also report a second holdout; the paper may use val weeks (2023/24) for model choice and 2024/25 as confirmation.
+**Train / holdout cut:** last week of June 2023 (end of train seasons) is the last train week. Weeks after that through June 2025 are the holdout. Model choice uses 2023/24 validation weeks only; 2024/25 test weeks are the confirmation window and are not used to choose the model.
 
 **`fit_holt_winters(train, seasonal_periods=52)`**  
 `ExponentialSmoothing(..., trend="add", seasonal="add", seasonal_periods=52).fit()`. If the series is too short, fall back to `seasonal=None` and set `unstable=True` in the export.
@@ -179,24 +179,30 @@ Filter Big-5. Sum `goals` by week ending Sunday (`W-SUN`). `pd.Series` named `go
 Point forecast, index continuing the train index.
 
 **`evaluate_forecast(y_true, y_pred)`**  
-Align on index. `mape = mean(|y - yhat| / max(|y|, 1))` so zero-goal weeks do not explode. Also `mae`, `rmse`, `n`.
+Align on index. Returns `mae`, `rmse`, `n` (goals per week), and `mape` = `mean(|y - yhat| / max(|y|, 1))`. The all-week `mape` is kept for transparency only; it is about 1000% on the test window because off-weeks have zero goals.
+
+**`fixture_week_flags(games, weeks)`**  
+True for each week with at least one Big-5 fixture (`BIG5_COMPETITION_IDS`). Off-weeks have no fixtures.
+
+**`fixture_week_mape(y_true, y_pred, fixtures)`**  
+MAPE restricted to fixture weeks. This is the reported MAPE. Raises `DataValidationError` if the window has no fixture weeks.
 
 **`map_forecast_to_budget(forecast, method="scaled_fees")`**
 
 - `scaled_fees`: `B = median(forecast) * scale`. Use `scale = 1.0` as a documented placeholder **or** scale so that the last train-year implied B matches a constant (state the constant in the JSON). This is a **research budget**, not a real transfer cap.
-- If holdout MAPE > 50% or STL residual variance dominates, set `unstable: true` and `B_source: "user_input"`. Squad Builder then requires the user-supplied `budget_eur`.
+- The budget is **always unstable by policy** (decided with the team, PR #12). It is illustrative, so `unstable: true` and `B_source: "user_input"`. Squad Builder requires the user-supplied `budget_eur`.
 
-Return `{"budget_eur": float, "unstable": bool, "B_source": "forecast"|"user_input", "mape": float, "method": str}`.
+Return `{"budget_eur": float, "unstable": bool, "B_source": "forecast"|"user_input", "mape": float, "method": str}`, plus `headline_metric` (`"mae_goals_per_week"`), `val_mae`, `test_mae`, `test_rmse`, `mape_definition`, `test_mape_fixture_weeks`, and `test_mape_all_weeks`.
 
 **`export_forecast()`**  
-Build series → STL → fit HW and ARIMA on train → evaluate both → pick lower MAPE → `map_forecast_to_budget` → write `outputs/forecast/budget.json` and `outputs/forecast/series.csv`. Return the JSON path.
+Build series → STL → fit HW and ARIMA on train → evaluate both on validation and test → pick the lower **validation MAE** → `map_forecast_to_budget` → write `outputs/forecast/budget.json`, `model_comparison.csv`, `series.csv`, and `future_forecast.csv`. Return the JSON path.
 
 ### 2.3 Member A done
 
 - Both pipeline commands write their artifacts.
 - `GET /v1/archetypes` and `GET /v1/forecast` return 200.
 - Streamlit Archetype Lab and Forecast Lab show tables/figures, not only the missing banner.
-- Tests: toy 40×7 numeric matrix for `select_k`; 3-year weekly series for MAPE keys.
+- Tests: toy 40×7 numeric matrix for `select_k`; 3-year weekly series for MAE, RMSE, and fixture-week MAPE keys; `fixture_week_flags` and `fixture_week_mape` unit tests.
 - Paper: PEAS, freeze, clustering, forecast (~8–10 min).
 
 ---
