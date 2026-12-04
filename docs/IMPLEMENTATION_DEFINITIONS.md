@@ -280,8 +280,11 @@ LSTM (or GRU) with dropout **required**. Batch norm optional. Small net (e.g. 32
 **`fit_conv1d_value(...)`**  
 1D convolution over the time axis (not images). Dropout required. Same predict contract. Implement **at least one** of LSTM or Conv1D as S1; the other may stay a stub if the paper compares S1 vs R1 only.
 
+**`fit_tabular_value(static_train, y_train, dropout=0.2)`**  
+Tabular-only control: the same network body as S1 with no appearance windows (`_TabularNet`). Same predict contract. Used for the window check.
+
 **`compare_sequence_to_tabular(sequence_metrics, tabular_metrics)`**  
-Dict with both metric blocks plus `winner` = `"S1"` / `"R1"` / `"tie"` on test Spearman. Negative S1 results stay in scope.
+Dict with both metric blocks plus `winner` = `"S1"` / `"R1"` / `"tie"` on Spearman, on the same players. The second argument is labelled `R1` in the dict, so the report maps the label to the real setup. Two comparisons are reported: `S1_plus_tabular_vs_R1` (equal-information check) and `S1_plus_tabular_vs_tabular_only` (window check, mapped to `S1_LSTM_plus_tabular` / `S1_tabular_only` / `tie`). Negative S1 results stay in scope.
 
 ### 3.4 Importance — `src/modeling/importance.py`
 
@@ -296,7 +299,8 @@ If `ranking` (list of names from Member C) is provided and length ≥ 6, use `ra
 - `python -m src.pipeline score` writes `player_scores.parquet`.
 - `GET /v1/scores/{id}` returns 200 with `pred_value` and `p_undervalued`.
 - Tests: no feature date after cutoff; train/val/test seasons disjoint; metrics dict keys present on a 20-row toy.
-- Paper: R0 vs R1 vs S1, why not portrait CNNs (~8–10 min).
+- `python -m src.pipeline score-test` runs once, after team sign-off, and writes the canonical test-split files.
+- Paper: R0 vs R1 vs S1 vs tabular-only control, why not portrait CNNs (~8–10 min).
 
 ---
 

@@ -105,6 +105,20 @@ Missing artifacts return **503** with `owner` and the producer command.
 | Member B | Binish Hamdani | Value models, sequence net, `GET /v1/scores/{id}` |
 | Member C | Sanjay Varghese Stephen | XI search, MIP, policy, remaining POST routes, service wiring |
 
+## Member B pipeline (value models, experiments)
+
+```text
+python -m src.pipeline score          # validation run: outputs/experiments/*_val.*, player_scores.parquet
+python -m src.pipeline score-test     # ONE-TIME final run on the test split (team sign-off only)
+```
+
+`score` writes the validation experiment report and the scores file. `score-test` writes the canonical test files (`model_comparison.csv`, `best_params.json`, `permutation_importance.csv`, `outputs/figures/r0_vs_r1.png`, `pr_roc.png`). Run it once, after the team agrees. Choices are made on validation; the test split is opened only in that run.
+
+The sequence experiment compares S1 (LSTM with appearance windows) against two controls:
+
+- **S1 + tabular vs R1** (equal-information check): the same LSTM with the R1 features added.
+- **S1 + tabular vs tabular-only** (window check): the same network with no appearance windows. If the control matches or beats the LSTM, the windows add nothing on that split.
+
 ## Member C pipeline (search, squad, policy)
 
 Needs the scores from Member B (`python -m src.pipeline score`). Then:
