@@ -1,8 +1,8 @@
 {
-  "budget_eur": 82194045.49667354,
+  "budget_eur": 82190655.59694563,
   "unstable": true,
   "B_source": "user_input",
-  "mape": 10.518509932048984,
+  "mape": 0.2435543444222042,
   "method": "scaled_fees",
   "selected_model": "holt_winters",
   "selection_window": "2023/24 validation only",
@@ -16,6 +16,14 @@
   "budget_note": "Member C uses user-supplied budget by default; this mapping is an independent educational experiment.",
   "residual_variance_dominates": false,
   "selected_fit_converged": true,
+  "headline_metric": "mae_goals_per_week",
+  "headline_selection": "validation MAE (goals per week)",
+  "val_mae": 36.59812741590394,
+  "test_mae": 34.260783097442626,
+  "test_rmse": 49.92035658438776,
+  "mape_definition": "weeks with at least one Big-5 fixture (off-weeks have no fixtures)",
+  "test_mape_fixture_weeks": 0.2435543444222042,
+  "test_mape_all_weeks": 10.518492335325167,
   "snapshot_date": "2026-07-06",
   "raw_sha256": {
     "appearances.csv": "c4ba5327f9005e4a9914c0f78c3b07132ef2cf1a4babda379bbf54ffd207ebec",
@@ -24,25 +32,29 @@
   "model_comparison": [
     {
       "model": "holt_winters",
-      "val_mape": 8.45568041608059,
-      "val_mae": 36.59812285594447,
-      "val_rmse": 50.74693418974077,
+      "val_mape": 8.455676637050253,
+      "val_mae": 36.59812741590394,
+      "val_rmse": 50.74694278605714,
       "val_n": 53,
-      "test_mape": 10.518509932048984,
-      "test_mae": 34.26077502189374,
-      "test_rmse": 49.92034005320585,
-      "test_n": 52
+      "test_mape": 10.518492335325167,
+      "test_mae": 34.260783097442626,
+      "test_rmse": 49.92035658438776,
+      "test_n": 52,
+      "val_mape_fixture_weeks": 0.3063581619029465,
+      "test_mape_fixture_weeks": 0.2435543444222042
     },
     {
       "model": "arima",
-      "val_mape": 22.789972019896975,
-      "val_mae": 53.8807195140786,
-      "val_rmse": 61.05072769420219,
+      "val_mape": 22.789973771642103,
+      "val_mae": 53.880717544511015,
+      "val_rmse": 61.05072720059221,
       "val_n": 53,
-      "test_mape": 26.764487209772582,
-      "test_mae": 55.85207419143326,
-      "test_rmse": 63.563543753884936,
-      "test_n": 52
+      "test_mape": 26.76448928809443,
+      "test_mae": 55.852072226061395,
+      "test_rmse": 63.563543708766325,
+      "test_n": 52,
+      "val_mape_fixture_weeks": 0.7445800534998014,
+      "test_mape_fixture_weeks": 0.29761493834111385
     }
   ]
 }

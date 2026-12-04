@@ -292,6 +292,85 @@ async function renderExperiments() {
   document.getElementById("experiments-fig-pr").src = report.figure_urls.pr_roc;
 }
 
+async function renderArchetypes() {
+  const response = await api("/v1/archetypes");
+  if (!response.ok) return showNotReady("archetypes", response);
+  const a = response.body;
+  document.getElementById("archetypes-body").hidden = false;
+  const m = a.manifest;
+  const num = (value, digits = 2) => (value === null || value === undefined ? "-" : Number(value).toFixed(digits));
+  const metric = (label, value) =>
+    `<div class="metric"><div class="label">${escapeHtml(label)}</div><div class="value">${escapeHtml(value)}</div></div>`;
+  document.getElementById("archetypes-cards").innerHTML =
+    `<div class="metrics">${metric("Selected groups", m.k)}${metric("Training player-seasons", Number(m.train_rows).toLocaleString())}${metric("Labelled player-seasons", Number(a.n_player_seasons).toLocaleString())}${metric("Primary algorithm", m.primary_algorithm)}</div>`;
+  const profileColumns = ["Group", "Position mode", "Player-seasons", "Goals/90", "Assists/90", "Yellow/90", "Red/90", "Minutes", "Age", "Median later value (€M)"];
+  const profileRows = a.profiles.map((row) => [
+    row.archetype,
+    row.position_mode,
+    Number(row.n_player_seasons).toLocaleString(),
+    num(row.goals_per90),
+    num(row.assists_per90),
+    num(row.yellow_per90),
+    num(row.red_per90, 3),
+    num(row.minutes, 0),
+    num(row.age, 1),
+    millions(row.median_next_value_eur, 2),
+  ]);
+  const profileTable = tableHtml(profileColumns, profileRows);
+  document.getElementById("archetypes-profiles").innerHTML =
+    `<table><thead>${profileTable.head}</thead><tbody>${profileTable.body}</tbody></table>`;
+  const comparison = tableHtml(
+    ["Algorithm", "k", "Silhouette", "Davies-Bouldin", "BIC"],
+    (m.algorithm_comparison ?? []).map((row) => [row.algorithm, row.k, num(row.silhouette, 3), num(row.davies_bouldin, 3), num(row.bic, 1)])
+  );
+  document.getElementById("archetypes-comparison").innerHTML =
+    `<table><thead>${comparison.head}</thead><tbody>${comparison.body}</tbody></table>`;
+  document.getElementById("archetypes-comparison-note").textContent =
+    `Silhouette uses a seeded sample of ${Number(m.silhouette_sample_n).toLocaleString()} training rows; Davies-Bouldin and BIC use all training rows.`;
+  const players = tableHtml(
+    ["Player ID", "Season", "Split", "Position", "Group", "Goals/90", "Assists/90", "Minutes", "Age"],
+    a.players.map((row) => [row.player_id, row.season, row.split, row.position, row.archetype, num(row.goals_per90), num(row.assists_per90), num(row.minutes, 0), num(row.age, 1)])
+  );
+  document.getElementById("archetypes-players").innerHTML =
+    `<table><thead>${players.head}</thead><tbody>${players.body}</tbody></table>`;
+  document.getElementById("archetypes-preview-note").textContent =
+    `First ${a.preview_limit} of ${Number(a.n_player_seasons).toLocaleString()} labelled player-seasons. The Streamlit Archetype Lab has the full CSV download.`;
+  document.getElementById("archetypes-fig-profiles").src = a.figure_url;
+  document.getElementById("archetypes-fig-comparison").src = a.comparison_figure_url;
+}
+
+async function renderForecast() {
+  const response = await api("/v1/forecast");
+  if (!response.ok) return showNotReady("forecast", response);
+  const f = response.body;
+  document.getElementById("forecast-body").hidden = false;
+  const pct = (value) => (value === null || value === undefined ? "-" : `${(Number(value) * 100).toFixed(1)}%`);
+  const num = (value, digits = 1) => (value === null || value === undefined ? "-" : Number(value).toFixed(digits));
+  document.getElementById("forecast-cards").innerHTML = `
+    <div class="metrics">
+      <div class="metric"><div class="label">Selected model</div><div class="value">${escapeHtml(String(f.selected_model).replace(/_/g, " "))}</div></div>
+      <div class="metric"><div class="label">Test MAE (goals / week)</div><div class="value">${num(f.test_mae)}</div></div>
+      <div class="metric"><div class="label">Test MAPE, fixture weeks</div><div class="value">${pct(f.mape)}</div></div>
+      <div class="metric"><div class="label">Implied budget (illustrative)</div><div class="value">${f.budget_eur === undefined ? "-" : `€${millions(f.budget_eur, 1)}M`}</div></div>
+    </div>
+    <p>${escapeHtml(f.unstable ? "Unstable by policy: Squad Builder uses your budget, not the forecast." : "Forecast budget in use.")}</p>
+    <p class="lede">Model chosen on 2023/24 validation MAE (${num(f.val_mae)} goals per week). Test window 2024/25 is for confirmation.</p>`;
+  const columns = ["Model", "Val MAE", "Test MAE", "Test RMSE", "Val MAPE (fixture weeks)", "Test MAPE (fixture weeks)"];
+  const rows = (f.comparison ?? []).map((row) => [
+    row.model,
+    num(row.val_mae),
+    num(row.test_mae),
+    num(row.test_rmse),
+    pct(row.val_mape_fixture_weeks),
+    pct(row.test_mape_fixture_weeks),
+  ]);
+  const table = tableHtml(columns, rows);
+  document.getElementById("forecast-table").innerHTML =
+    `<table><thead>${table.head}</thead><tbody>${table.body}</tbody></table>`;
+  document.getElementById("forecast-fig-stl").src = f.figure_url;
+  document.getElementById("forecast-fig-cmp").src = f.comparison_figure_url;
+}
+
 async function renderSensitivity() {
   const response = await api("/v1/sensitivity");
   if (!response.ok) return showNotReady("sensitivity", response);
@@ -411,6 +490,8 @@ async function render() {
   if (page === "simplex") await renderSimplex();
   if (page === "sensitivity") await renderSensitivity();
   if (page === "experiments") await renderExperiments();
+  if (page === "forecast") await renderForecast();
+  if (page === "archetypes") await renderArchetypes();
 }
 
 window.addEventListener("hashchange", render);

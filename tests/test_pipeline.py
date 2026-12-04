@@ -13,7 +13,7 @@ def test_artifact_owners_and_member_stubs_missing(monkeypatch, tmp_path) -> None
     assert status["archetypes"]["owner"] == "member_a"
     assert status["scores"]["owner"] == "member_b"
     assert status["policy"]["owner"] == "member_c"
-    # Member A's jobs stay stubs until their export lands.
+    # Nothing is exported under the empty tmp outputs directory, so the artifact is not ready.
     assert status["archetypes"]["ready"] is False
 
 

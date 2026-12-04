@@ -20,6 +20,10 @@ SNAPSHOT_DATE = "2026-07-06"
 
 BIG5_COMPETITION_IDS = ("GB1", "ES1", "IT1", "L1", "FR1")
 
+# Member C shortlists (XI search, squad MIP, sensitivity) come from validation. The test
+# split is opened once, in the final run; the bid policy evaluates on test, separately.
+SHORTLIST_SPLIT = "val"
+
 TRAIN_SEASONS = (2018, 2019, 2020, 2021, 2022)
 VAL_SEASONS = (2023,)
 TEST_SEASONS = (2024,)

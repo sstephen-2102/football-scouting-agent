@@ -29,8 +29,8 @@ def render() -> None:
         left.metric(
             "Selected model", budget["selected_model"].replace("_", " ").title()
         )
-        center.metric("Test MAPE", f"{budget['mape']:.1%}")
-        right.metric("Budget source", budget["B_source"].replace("_", " ").title())
+        center.metric("Test MAE (goals / week)", f"{budget['test_mae']:.1f}")
+        right.metric("Test MAPE, fixture weeks", f"{budget['mape']:.1%}")
         if budget["unstable"]:
             st.warning(
                 "Forecast stability checks failed. Use a user-supplied transfer budget; the forecast remains an educational result."
@@ -41,7 +41,7 @@ def render() -> None:
             )
         st.dataframe(comparison, hide_index=True)
         st.caption(
-            "The model is chosen using 2023/24 validation MAPE. The 2024/25 test window is reserved for confirmation."
+            "The model is chosen using 2023/24 validation MAE (goals per week). The 2024/25 test window is reserved for confirmation."
         )
         st.image(str(root.parent / "figures/forecast_comparison.png"))
         st.image(str(root.parent / "figures/stl_decompose.png"))
@@ -56,7 +56,7 @@ def render() -> None:
         )
     show_warnings(
         [
-            "MAPE uses max(abs(observed goals), 1) in the denominator; it is reported as a fraction in exports.",
+            "MAPE is computed on weeks with at least one Big-5 fixture. Off-weeks have no fixtures and zero goals, so they are excluded from MAPE; MAE covers every week.",
             "Budget scaling is illustrative. Member C can use a user-supplied budget independently.",
             "The separate future forecast is refitted after locked validation/test evaluation.",
         ]

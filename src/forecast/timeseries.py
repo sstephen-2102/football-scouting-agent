@@ -16,7 +16,7 @@ from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.seasonal import STL, seasonal_decompose
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
-from src.common.config import DATA_RAW, OUTPUTS, SNAPSHOT_DATE
+from src.common.config import BIG5_COMPETITION_IDS, DATA_RAW, OUTPUTS, SNAPSHOT_DATE
 from src.common.exceptions import (
     DataLoadError,
     DataValidationError,
@@ -203,6 +203,23 @@ def evaluate_forecast(y_true: pd.Series, y_pred: pd.Series) -> dict:
     }
 
 
+def fixture_week_flags(games: pd.DataFrame, weeks: pd.DatetimeIndex) -> pd.Series:
+    """True for each week (Monday to Sunday) that has at least one Big-5 fixture."""
+    big5 = games[games["competition_id"].isin(BIG5_COMPETITION_IDS)]
+    played = set(pd.to_datetime(big5["date"]).dt.to_period("W-SUN"))
+    flags = [week.to_period("W-SUN") in played for week in pd.DatetimeIndex(weeks)]
+    return pd.Series(flags, index=weeks, dtype=bool)
+
+
+def fixture_week_mape(y_true: pd.Series, y_pred: pd.Series, fixtures: pd.Series) -> float:
+    """MAPE over weeks with a Big-5 fixture. Off-weeks have no goals to predict and would dominate MAPE."""
+    flags = fixtures.reindex(y_true.index).fillna(False).astype(bool)
+    if not flags.any():
+        raise DataValidationError("No fixture weeks in the evaluation window.")
+    scored = evaluate_forecast(y_true[flags], y_pred.reindex(y_true.index)[flags])
+    return float(scored["mape"])
+
+
 def map_forecast_to_budget(forecast: pd.Series, method: str = "scaled_fees") -> dict:
     """Illustrative research budget; evaluation metadata travels in Series.attrs.
 
@@ -300,6 +317,8 @@ def export_forecast() -> Path:
         "Classical decomposition (training only)",
     )
     builders = {"holt_winters": fit_holt_winters, "arima": fit_arima}
+    games = load_games()
+    fixtures = fixture_week_flags(games, holdout.index)
     predictions, rows, models = {}, [], {}
     for name, builder in builders.items():
         model = builder(train)
@@ -312,10 +331,17 @@ def export_forecast() -> Path:
                 "model": name,
                 **{f"val_{k}": v for k, v in val_metrics.items()},
                 **{f"test_{k}": v for k, v in test_metrics.items()},
+                "val_mape_fixture_weeks": fixture_week_mape(
+                    validation, predictions[name].reindex(validation.index), fixtures
+                ),
+                "test_mape_fixture_weeks": fixture_week_mape(
+                    test, predictions[name].reindex(test.index), fixtures
+                ),
             }
         )
     comparison = pd.DataFrame(rows)
-    best = comparison.sort_values(["val_mape", "model"]).iloc[0]
+    # Headline metric is MAE in goals per week (chosen on validation).
+    best = comparison.sort_values(["val_mae", "model"]).iloc[0]
     selected = str(best["model"])
     # Reported test forecasts remain from the original train fit. Refit only
     # after selecting the model, for a separate future-production forecast.
@@ -334,10 +360,11 @@ def export_forecast() -> Path:
     fit_info = getattr(models[selected], "mle_retvals", {})
     converged = bool(fit_info.get("converged", fit_info.get("success", True)))
     future.attrs.update(
-        mape=float(best["test_mape"]),
+        mape=float(best["test_mape_fixture_weeks"]),
         scale=scale,
         residual_variance_dominates=residual_dominates,
-        unstable=bool(getattr(production, "unstable_", False) or not converged),
+        # Policy: the forecast is always an illustrative result, so the budget stays a user input.
+        unstable=True,
     )
     budget = map_forecast_to_budget(future)
     budget.update(
@@ -353,6 +380,14 @@ def export_forecast() -> Path:
         budget_note="Member C uses user-supplied budget by default; this mapping is an independent educational experiment.",
         residual_variance_dominates=residual_dominates,
         selected_fit_converged=converged,
+        headline_metric="mae_goals_per_week",
+        headline_selection="validation MAE (goals per week)",
+        val_mae=float(best["val_mae"]),
+        test_mae=float(best["test_mae"]),
+        test_rmse=float(best["test_rmse"]),
+        mape_definition="weeks with at least one Big-5 fixture (off-weeks have no fixtures)",
+        test_mape_fixture_weeks=float(best["test_mape_fixture_weeks"]),
+        test_mape_all_weeks=float(best["test_mape"]),
         snapshot_date=SNAPSHOT_DATE,
         raw_sha256=hashes,
         model_comparison=comparison.to_dict(orient="records"),

@@ -4,17 +4,17 @@ Inputs for the paper sections and talk blocks owned by Sanjay Varghese Stephen (
 
 ## 1. XI search (paper ~1.5 pages)
 
-- **Problem.** Fill 11 legal slots from a 30-player shortlist (top players per slot by `pred_value`, test split). State = slots filled so far plus the unused shortlist; action = assign a remaining player to the next vacant slot. Path-cost complement and quality = sum of `pred_value` of assigned players.
+- **Problem.** Fill 11 legal slots from a 30-player shortlist (top players per slot by `pred_value`, validation split, 2023 season). State = slots filled so far plus the unused shortlist; action = assign a remaining player to the next vacant slot. Path-cost complement and quality = sum of `pred_value` of assigned players.
 - **Uninformed.** BFS. **Informed.** A* with heuristic `h(n)` = sum of the highest remaining `pred_value` that could still fill each vacant slot without reusing a player (`_remaining_heuristic` in `src/search/xi.py`).
 - **Cap.** Both searches stop at 5,000 expansions (`XI_EXPANSION_CAP`).
 - **Result** (`python -m src.pipeline search-xi`, `outputs/search/best_xi.json`):
 
 | Search | Slots filled | Quality | Nodes | Hit cap |
 |---|---|---|---|---|
-| BFS | 8 / 11 | €288.4M | 5,000 | yes |
-| A* | 11 / 11 | €566.2M | 5,000 | yes |
+| BFS | 8 / 11 | €366.2M | 5,000 | yes |
+| A* | 11 / 11 | €636.6M | 5,000 | yes |
 
-- **Cap sweep** (`outputs/sensitivity/xi_cap_sensitivity.csv`): A* reaches €566.2M at every cap from 500 to 10,000. BFS climbs from €152.1M (cap 500) to €379.9M (cap 10,000) and never completes an XI.
+- **Cap sweep** (`outputs/sensitivity/xi_cap_sensitivity.csv`): A* reaches €636.6M at every cap from 500 to 10,000. BFS climbs from €215.0M (cap 500, 6 of 11 slots) to €437.7M (cap 10,000, 9 of 11 slots) and never completes an XI at the caps tested.
 - **How to read it.** Same node budget, very different outcome: the heuristic steers expansions toward complete, high-value XIs, while BFS spends them on shallow partial assignments. Neither search converged, so the gap is measured at the cap, not at the optimum.
 - **Figures.** `outputs/figures/search_nodes_vs_quality.png`, `outputs/figures/xi_cap_sensitivity.png`.
 
@@ -22,15 +22,15 @@ Inputs for the paper sections and talk blocks owned by Sanjay Varghese Stephen (
 
 - **Simplex demo** (`python -m src.pipeline simplex-demo`, `outputs/optimize/simplex_demo.json`). Maximise 3·forwards + 2·defenders (€M) subject to total ≤ 4, forwards ≤ 2, defenders ≤ 3. Hand-written tableau with Bland's rule. Optimum forwards = 2, defenders = 2, value 10, reached in 2 pivots (3 tableaux). It is a teaching problem sized to follow by hand; it is not the squad optimiser.
 - **Squad MIP** (`python -m src.pipeline allocate`, `outputs/optimize/`). Binary variable per shortlisted player, maximise sum of `pred_value`, subject to exactly 11 starters, total cost ≤ B, and position minima (GK 1, DEF 4, MID 3, FWD 3). Solved with PuLP and CBC. Cost = `prev_value_eur`, the last valuation on or before the cutoff, as an ask proxy (not a real bid).
-- **Budget.** B = €356.0M. The forecast `budget.json` is flagged unstable and its €82M is an illustrative anchor, so the spec rule falls back to the cheapest legal XI on the shortlist.
-- **Result at B = €356.0M** (33-player shortlist):
+- **Budget.** B = €326.0M. The forecast `budget.json` is flagged unstable and its €82M is an illustrative anchor, so the spec rule falls back to the cheapest legal XI on the shortlist. That cheapest XI costs €326.0M on the validation shortlist (€356.0M on the test shortlist).
+- **Result at B = €326.0M** (33-player shortlist):
 
 | Method | Players | Quality | Spend |
 |---|---|---|---|
-| MIP | 11 / 11 (optimal) | €550.2M | €356.0M |
-| Greedy by `pred_value` | 4 / 11 (partial) | €394.3M | €350.0M |
+| MIP | 11 / 11 (optimal) | €499.6M | €326.0M |
+| Greedy by `pred_value` | 4 / 11 (partial) | €366.1M | €325.0M |
 
-- **Budget sweep** (`outputs/sensitivity/budget_sensitivity.csv`, €200M to €400M). MIP is infeasible below €356M (7 of 9 budgets); at €375M it reaches €570.2M and at €400M €587.7M. Greedy never fills an XI (3 to 5 players of 11) because it spends on the highest-valued players first. The CSV has `greedy_n_players` and `comparable`; the +€155.9M gap compares a full XI with a partial squad, so quote the players-bought counts beside it.
+- **Budget sweep** (`outputs/sensitivity/budget_sensitivity.csv`, €200M to €400M in €25M steps). MIP is infeasible from €200M to €325M (6 of 9 budgets) and reaches €537.1M at €350M, €594.1M at €375M and €624.1M at €400M. Greedy never fills an XI (2 to 5 players of 11) because it spends on the highest-valued players first. The CSV has `greedy_n_players` and `comparable`; the gaps (for example +€106.9M at €350M) compare a full XI with a partial squad, so quote the players-bought counts beside them.
 - **Figures.** `outputs/figures/mip_vs_greedy.png`, `outputs/figures/budget_sensitivity.png`.
 
 ## 3. MDP, bandits and Q-learning (paper ~1.5 pages)
@@ -53,21 +53,22 @@ Inputs for the paper sections and talk blocks owned by Sanjay Varghese Stephen (
 
 ## 3b. Which split the shortlists come from
 
-- **Decision.** The XI search and the squad MIP use the **test** shortlist (the 2024 season). The bid policy trains on the **val** shortlist and is evaluated on the **test** shortlist. The plan's Week 4 row says "search comparison on val shortlist"; we kept test and report val as a robustness check instead.
-- **Why test is safe.** The search and the MIP fit nothing and use no realised outcomes (quality is `pred_value`, cost is the cutoff-dated last valuation), so the choice cannot leak labels or tune on held-out data. Test is also the latest season, which is the pool a scout would be looking at, and the R1 model was selected on val, so val predictions are the less honest input.
+- **Decision.** The XI search and the squad MIP use the **validation** shortlist (the 2023 season), as the plan's Week 4 row specifies ("search comparison on val shortlist"). The test split was opened once, in the final run, so it is no longer used to choose the search or squad. The test shortlist (2024) is reported as a confirmation check. The bid policy is unchanged: it trains on the val shortlist and is evaluated on the test shortlist.
+- **Why.** The protocol reserves test for one final look. Choosing the Member C shortlists on test would spend that look on a design decision, and the paper's headline numbers would then depend on the held-out data. The two pools also pick different players (4 of 30 XI players and 7 of 33 squad players overlap), so the choice matters and should be made on validation.
 - **Robustness** (`python -m src.pipeline sensitivity`, `outputs/sensitivity/split_check.csv`). Same code, shortlist from each split:
 
 | Split | BFS filled / quality | A* filled / quality | Budget | MIP players / quality | Greedy players / quality |
 |---|---|---|---|---|---|
-| val (2023) | 8 / €366.2M | 11 / €636.6M | €326.0M | 11 / €499.6M | 4 / €366.1M |
-| test (2024) | 8 / €288.4M | 11 / €566.2M | €356.0M | 11 / €550.2M | 4 / €394.3M |
+| val (2023), primary | 8 / €366.2M | 11 / €636.6M | €326.0M | 11 / €499.6M | 4 / €366.1M |
+| test (2024), confirmation | 8 / €288.4M | 11 / €566.2M | €356.0M | 11 / €550.2M | 4 / €394.3M |
 
-- **How to read it.** The conclusions do not change with the split: A* completes the XI where BFS stalls at 8, and the MIP fills a legal XI where greedy buys 4. Only the euro levels move, because different players are on the shortlist. Say "holds on both splits", not that the levels are comparable across splits.
+- **How to read it.** The conclusions hold on both splits: A* completes the XI where BFS stalls at 8, and the MIP fills a legal XI where greedy buys 4. Only the euro levels and the budget move, because different players are on each shortlist. Say "holds on both splits", not that the levels are comparable across splits.
 
 ## 4. Limits to state in the paper
 
 - XI search was compared at the expansion cap, not at convergence.
-- Test shortlists are tiny (3 GK, 10 for each other hole), so policy variance reflects arrival order more than players. Score cut points rest on about 10 values per hole.
+- The search and squad are built from the 2023 validation pool, so the squad is a validation-season illustration, not a 2024/25 recommendation.
+- Policy evaluation uses the test shortlists, which are tiny (3 GK, 10 for each other hole), so policy variance reflects arrival order more than players. Score cut points rest on about 10 values per hole.
 - Training starts at €80M and each episode reaches only a few budget bins, so the Q-table covers 166 states. Other states fall back to a tie-break that `decide_bid` flags in its rationale.
 - Costs are the last valuation, not transfer fees. Valuations are bursty, and the 2025/26 season is incomplete.
 - The squad greedy baseline is weak by design (spec: sort by `pred_value`).

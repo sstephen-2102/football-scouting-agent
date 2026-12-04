@@ -45,6 +45,7 @@ def archetypes() -> dict:
         "preview_limit": 100,
         "players": json.loads(labels.head(100).to_json(orient="records")),
         "figure_url": "/v1/archetypes/figure",
+        "comparison_figure_url": "/v1/archetypes/comparison-figure",
     }
 
 
@@ -134,6 +135,11 @@ def decide_bid(body: BidRequest) -> BidResponse:
 @router.get("/archetypes/figure", include_in_schema=False)
 def archetype_figure() -> FileResponse:
     return _artifact_figure("archetypes", "archetype_profiles.png")
+
+
+@router.get("/archetypes/comparison-figure", include_in_schema=False)
+def archetype_comparison_figure() -> FileResponse:
+    return _artifact_figure("archetypes", "clustering_comparison.png")
 
 
 @router.get("/forecast/figure", include_in_schema=False)

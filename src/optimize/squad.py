@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import pulp
 
-from src.common.config import OUTPUTS, POSITION_MINIMA, repo_relative
+from src.common.config import OUTPUTS, POSITION_MINIMA, SHORTLIST_SPLIT, repo_relative
 from src.common.exceptions import InvalidParameterError
 from src.common.scored_players import (
     SHORTLIST_PER_GROUP,
@@ -261,9 +261,9 @@ def export_squad(
 
 
 def squad_candidates(
-    season: int | None = None, root: Path = OUTPUTS, split: str = "test"
+    season: int | None = None, root: Path = OUTPUTS, split: str = SHORTLIST_SPLIT
 ) -> pd.DataFrame:
-    """Shortlist (test by default) with per-group quotas and ask cost, one row per player."""
+    """Shortlist (validation by default) with per-group quotas and ask cost, one row per player."""
     pool = load_scored_players(split, season, root=root)
     shortlist = with_ask_cost(top_per_group(pool))
     return shortlist[["player_id", "pred_value", "position", "sub_position", "cost"]]
@@ -277,7 +277,7 @@ def run_squad(
 ) -> tuple[pd.DataFrame, dict]:
     """Run MIP and greedy under B and return (selected-players table, manifest). Writes no files by default.
 
-    Shortlist = test players with per-group quotas (SHORTLIST_PER_GROUP). Cost is
+    Shortlist = validation players with per-group quotas (SHORTLIST_PER_GROUP). Cost is
     the cutoff-dated `prev_value_eur`. When `budget_eur` is None and no stable
     forecast budget exists, B defaults to the cheapest legal XI on the shortlist
     so the MIP is feasible. The comparison step writes its figure.

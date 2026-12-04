@@ -118,6 +118,14 @@ The sequence experiment compares S1 (LSTM with appearance windows) against two c
 
 - **S1 + tabular vs R1** (equal-information check): the same LSTM with the R1 features added.
 - **S1 + tabular vs tabular-only** (window check): the same network with no appearance windows. If the control matches or beats the LSTM, the windows add nothing on that split.
+## Member A pipeline (archetypes, forecast)
+
+```text
+python -m src.pipeline cluster        # outputs/clustering/archetype_labels.parquet
+python -m src.pipeline forecast       # outputs/forecast/budget.json, model_comparison.csv, series.csv, future_forecast.csv
+```
+
+The forecast headline error is MAE and RMSE in goals per week. Model choice uses 2023/24 validation MAE. MAPE is reported on fixture weeks only (weeks with a Big-5 fixture); off-weeks have zero goals and would dominate an all-week MAPE. The budget is always unstable by policy, so Squad Builder uses your own `budget_eur`.
 
 ## Member C pipeline (search, squad, policy)
 

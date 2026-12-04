@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from src.common.config import OUTPUTS, RANDOM_STATE, XI_SLOTS, repo_relative
+from src.common.config import OUTPUTS, RANDOM_STATE, SHORTLIST_SPLIT, XI_SLOTS, repo_relative
 from src.common.exceptions import InvalidParameterError
 from src.common.scored_players import load_scored_players, top_per_slot
 from src.search.positions import player_legal_for_slot
@@ -393,11 +393,11 @@ def export_best_xi(
 def _xi_inputs(
     season: int | None = None,
     shortlist_player_ids: list[int] | None = None,
-    split: str = "test",
+    split: str = SHORTLIST_SPLIT,
 ) -> tuple[list[int], str, pd.DataFrame, pd.DataFrame]:
     """Shortlist ids, their source label, and the (players, scores) tables for search.
 
-    `split` only matters for the default shortlist; the exports use test.
+    `split` only matters for the default shortlist (validation by default; see `SHORTLIST_SPLIT`).
     """
     if shortlist_player_ids is None:
         pool = load_scored_players(split, season, root=OUTPUTS)
@@ -428,7 +428,7 @@ def run_best_xi(
 ) -> dict:
     """Run BFS and A* on a shortlist and return the payload. Writes no JSON or CSV.
 
-    Without ids: test-split shortlist per slot (see `top_per_slot`), ranked by
+    Without ids: validation-split shortlist per slot (see `top_per_slot`), ranked by
     predicted value (p_undervalued is still NaN until C1). With ids: those
     players, latest season each. The comparison step writes its figure.
     """
