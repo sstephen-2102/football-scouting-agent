@@ -23,6 +23,7 @@ def test_export_commands_are_wired() -> None:
         "cluster",
         "forecast",
         "score",
+        "score-test",
         "search-xi",
         "allocate",
         "policy",

@@ -128,11 +128,12 @@
         <div id="experiments-body" hidden>
           <div id="experiments-split"></div>
           <div class="card"><div id="experiments-table"></div></div>
-          <div class="card"><p id="experiments-verdict"></p><p class="lede" id="experiments-caveat"></p><p id="experiments-ablation"></p></div>
+          <div class="card"><p id="experiments-verdict"></p><p class="lede" id="experiments-caveat"></p><p id="experiments-ablation"></p>
+        <p id="experiments-control"></p></div>
           <div class="card"><h3>Permutation importance (validation RMSE rise)</h3><div id="experiments-importance"></div></div>
           <div class="card"><div class="figures"><img id="experiments-fig-r0" alt="Error and ranking for persistence, R0, R1 and the scorecard"><img id="experiments-fig-pr" alt="Undervalued classifier: precision-recall and ROC"></div></div>
         </div>
-        <div class="note"><h3>Methodology notes</h3><ul><li>Threshold for “undervalued” is frozen on validation residuals, never retuned on test.</li><li>Portrait CNNs are out of scope.</li><li>Negative results stay in scope: S1 currently loses to R1 on validation.</li></ul></div>
+        <div class="note"><h3>Methodology notes</h3><ul><li>Threshold for “undervalued” is frozen on validation residuals, never retuned on test.</li><li>Portrait CNNs are out of scope.</li><li>Negative results stay in scope: S1 currently loses to R1 on the split shown above (validation before the final run, test after).</li></ul></div>
       </section>
 
       <section class="page" id="page-scores">

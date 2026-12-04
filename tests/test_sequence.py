@@ -6,10 +6,12 @@ import pytest
 from scipy.stats import spearmanr
 
 from src.common.exceptions import InvalidParameterError
+from src.modeling import sequence
 from src.modeling.sequence import (
     compare_sequence_to_tabular,
     fit_conv1d_value,
     fit_lstm_value,
+    fit_tabular_value,
     last_k_appearance_windows,
 )
 
@@ -149,3 +151,27 @@ def test_plain_model_refuses_static_features() -> None:
         model.predict(windows, static=np.zeros((30, 2)))
     with pytest.raises(InvalidParameterError):
         fit_conv1d_value(windows, target, static_train=np.zeros((30, 2)))
+
+
+def test_tabular_only_control_uses_features_and_refuses_bad_shapes() -> None:
+    windows, target = _toy_signal(n=30)
+    static = np.column_stack([target, target * 2.0])
+    static[::4, 1] = np.nan  # missing values become the training mean, as in the LSTM branch
+    control = fit_tabular_value(static, target, random_state=2)
+    predictions = control.predict(static)
+    assert predictions.shape == (30,)
+    assert np.all(np.isfinite(predictions))
+    assert len(control.train_losses) == sequence.EPOCHS
+    with pytest.raises(InvalidParameterError):
+        control.predict(static[:, :1])
+    with pytest.raises(InvalidParameterError):
+        fit_tabular_value(static[:-1], target)
+    with pytest.raises(InvalidParameterError):
+        fit_tabular_value(static, target, dropout=1.0)
+
+
+def test_tabular_only_control_learns_the_tabular_signal() -> None:
+    windows, target = _toy_signal(n=60)
+    static = np.column_stack([target, target * 2.0])
+    control = fit_tabular_value(static, target, random_state=3)
+    assert spearmanr(control.predict(static), target).statistic > 0.5

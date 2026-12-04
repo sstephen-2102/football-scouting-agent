@@ -20,11 +20,17 @@ from src.optimize.simplex import export_simplex_demo
 from src.search.xi import export_best_xi
 from src.sensitivity import export_sensitivity
 
+def _final_test_scores() -> Path:
+    """The one-time final run: the experiment report on the test split. Run only once, after team sign-off."""
+    return export_player_scores(report_split="test")
+
+
 EXPORTS: dict[str, Callable[..., Path]] = {
     "build-seasons": export_player_season_split,
     "cluster": export_archetypes,
     "forecast": export_forecast,
     "score": export_player_scores,
+    "score-test": _final_test_scores,
     "search-xi": export_best_xi,
     "allocate": export_squad,
     "policy": export_policy,

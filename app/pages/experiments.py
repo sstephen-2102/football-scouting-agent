@@ -86,6 +86,16 @@ def render() -> None:
             "If R1 still wins here, the sequence windows add nothing beyond the tabular features on this split."
         )
 
+    window_check = report["params"].get("S1_plus_tabular_vs_tabular_only")
+    if window_check is not None:
+        st.write(
+            "**Window check:** the same network with no appearance windows (tabular-only control). "
+            f"Winner on Spearman: **{window_check}**."
+        )
+        st.caption(
+            "If the control matches or beats the LSTM with the features, the windows add nothing on this split."
+        )
+
     scorecard = report["params"].get("scorecard_features")
     if scorecard:
         st.write("**Scorecard fields (from permutation importance):** " + ", ".join(scorecard))
@@ -110,6 +120,6 @@ def render() -> None:
         [
             "Threshold for “undervalued” is frozen on validation residuals, never retuned on test.",
             "Portrait CNNs are out of scope.",
-            "Negative results stay in scope: S1 currently loses to R1 on validation.",
+            "Negative results stay in scope: S1 currently loses to R1 on the split shown above (validation before the final run, test after).",
         ]
     )

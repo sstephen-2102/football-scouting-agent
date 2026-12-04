@@ -115,11 +115,12 @@ label_undervalued(frame, predicted_value_eur, actual_value_eur, threshold) -> pd
 fit_undervalued_classifier(train, feature_columns, label_column="undervalued") -> object
 compare_value_models(results: dict[str, dict]) -> pd.DataFrame
 predict_player_scores(model, player_seasons, feature_columns) -> pd.DataFrame
-export_player_scores() -> Path
+export_player_scores(report_split="val") -> Path  # score: val; score-test: test (once)
 
 last_k_appearance_windows(appearances, player_seasons, k=10) -> tuple
 fit_lstm_value(x_train, y_train, dropout=0.2) -> object
 fit_conv1d_value(x_train, y_train, dropout=0.2) -> object
+fit_tabular_value(static_train, y_train, dropout=0.2) -> object
 compare_sequence_to_tabular(sequence_metrics, tabular_metrics) -> dict
 permutation_importance_table(model, features, target, n_repeats=10) -> pd.DataFrame
 select_scorecard_features(importance, k=8, ranking=None) -> list[str]
