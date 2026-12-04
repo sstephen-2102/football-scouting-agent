@@ -15,7 +15,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
@@ -186,7 +186,69 @@ def polish(path: Path) -> None:
             paragraph.paragraph_format.first_line_indent = Inches(0)
             paragraph.paragraph_format.line_spacing = 1.0
             paragraph.paragraph_format.space_after = Pt(12)
+    _contents(document)
     document.save(path)
+
+
+def _field(paragraph, instruction: str, first_text: str, begin: bool, end: bool) -> None:
+    """Write a complex field into one paragraph: optional begin, the instruction, result text, optional end."""
+    if begin:
+        run = paragraph.add_run()
+        element = OxmlElement("w:fldChar")
+        element.set(qn("w:fldCharType"), "begin")
+        element.set(qn("w:dirty"), "true")
+        run._r.append(element)
+        run = paragraph.add_run()
+        instr = OxmlElement("w:instrText")
+        instr.set(qn("xml:space"), "preserve")
+        instr.text = instruction
+        run._r.append(instr)
+        run = paragraph.add_run()
+        element = OxmlElement("w:fldChar")
+        element.set(qn("w:fldCharType"), "separate")
+        run._r.append(element)
+    paragraph.add_run(first_text)
+    if end:
+        run = paragraph.add_run()
+        element = OxmlElement("w:fldChar")
+        element.set(qn("w:fldCharType"), "end")
+        run._r.append(element)
+
+
+def _contents(document) -> None:
+    """Insert a Contents page (a Word TOC field) before the body title.
+
+    The field is marked dirty and the document asks Word to update fields on open, so the
+    page numbers are filled in by Word. The entries shown before the update are the section
+    names, so the list is readable in viewers that do not update fields.
+    """
+    anchor = next(p for p in document.paragraphs if p.style.name == "Title Heading")
+    headings = [p.text for p in document.paragraphs if p.style.name == "Heading 1"]
+    if not headings:
+        return
+
+    heading = anchor.insert_paragraph_before("Contents", style="Abstract Heading")
+    heading.paragraph_format.space_after = Pt(12)
+    entries = []
+    for text in headings:
+        entry = anchor.insert_paragraph_before(style="Compact")
+        entry.paragraph_format.space_after = Pt(8)
+        entry.paragraph_format.line_spacing = 1.15
+        entries.append((entry, text))
+    for index, (entry, text) in enumerate(entries):
+        _field(
+            entry,
+            ' TOC \\o "1-1" \\h \\z \\u ',
+            text,
+            begin=index == 0,
+            end=index == len(entries) - 1,
+        )
+    anchor.insert_paragraph_before().add_run().add_break(WD_BREAK.PAGE)
+
+    settings = document.settings.element
+    update = OxmlElement("w:updateFields")
+    update.set(qn("w:val"), "true")
+    settings.append(update)
 
 
 def main() -> None:
