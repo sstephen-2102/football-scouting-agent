@@ -74,6 +74,15 @@ def test_lab_assets_are_served() -> None:
     assert "ARTIFACT_FOR_PAGE" in script.text
 
 
+def test_lab_pages_render_artifacts_not_placeholders() -> None:
+    page = client.get("/").text
+    script = client.get("/static/app.js").text
+    for name in ("archetypes", "forecast"):
+        assert f'id="{name}-body"' in page
+        assert f"render{name.capitalize()}" in script
+    assert "this page will show" not in page
+
+
 def test_policy_route_serves_the_saved_q_table(monkeypatch, tmp_path) -> None:
     # Search and squad routes recompute from scores and are covered in test_exports_c.py.
     import json

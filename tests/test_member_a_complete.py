@@ -280,6 +280,8 @@ def test_cluster_export_http_and_streamlit(seasons, tmp_path, monkeypatch):
     assert payload.status_code == 200
     assert len(payload.json()["profiles"]) == manifest["k"]
     assert client.get("/v1/archetypes/figure").status_code == 200
+    assert payload.json()["comparison_figure_url"] == "/v1/archetypes/comparison-figure"
+    assert client.get("/v1/archetypes/comparison-figure").status_code == 200
     assert client.get("/v1/forecast").status_code == 503
     lab = AppTest.from_string("from app.pages.archetypes import render\nrender()")
     lab.run(timeout=30)
