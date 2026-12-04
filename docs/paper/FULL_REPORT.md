@@ -3,11 +3,11 @@
 
 Arunava Banerjee, Binish Hamdani, and Sanjay Varghese Stephen
 
-[University name]
+University of San Diego
 
 AAI-501: Introduction to Artificial Intelligence
 
-[Instructor name]
+Haisav Choksi
 
 December 2026
 
