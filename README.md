@@ -144,6 +144,7 @@ Results, limits and the contribution appendix are in [`docs/MEMBER_C_RESULTS.md`
 ## Documents
 
 - [`docs/MEMBER_C_RESULTS.md`](docs/MEMBER_C_RESULTS.md)
+- [`docs/paper/FULL_REPORT.md`](docs/paper/FULL_REPORT.md): the full APA 7 report (all three members). `python docs/paper/build_report.py` builds `FULL_REPORT.docx` (needs pandoc and python-docx)
 
 - [`docs/REQUIREMENTS_AND_IMPLEMENTATION_PLAN.md`](docs/REQUIREMENTS_AND_IMPLEMENTATION_PLAN.md)
 - [`docs/IMPLEMENTATION_DEFINITIONS.md`](docs/IMPLEMENTATION_DEFINITIONS.md)
