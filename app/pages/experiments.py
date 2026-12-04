@@ -120,6 +120,6 @@ def render() -> None:
         [
             "Threshold for “undervalued” is frozen on validation residuals, never retuned on test.",
             "Portrait CNNs are out of scope.",
-            "Negative results stay in scope: S1 currently loses to R1 on validation.",
+            "Negative results stay in scope: S1 currently loses to R1 on the split shown above (validation before the final run, test after).",
         ]
     )
