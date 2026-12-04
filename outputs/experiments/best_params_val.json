@@ -12,6 +12,7 @@
   },
   "S1_vs_R1": "R1",
   "S1_plus_tabular_vs_R1": "R1",
+  "S1_plus_tabular_vs_tabular_only": "S1_tabular_only",
   "scorecard_features": [
     "age",
     "minutes",

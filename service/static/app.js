@@ -277,6 +277,10 @@ async function renderExperiments() {
   document.getElementById("experiments-ablation").textContent = ablation
     ? `Equal-information check: the same LSTM with the R1 features added. Winner on Spearman: ${ablation}. If R1 still wins, the sequence windows add nothing beyond the tabular features on this split.`
     : "";
+  const windowCheck = report.params?.S1_plus_tabular_vs_tabular_only;
+  document.getElementById("experiments-control").textContent = windowCheck
+    ? `Window check: the same network with no appearance windows (tabular-only control). Winner on Spearman: ${windowCheck}. If the control matches or beats the LSTM, the windows add nothing on this split.`
+    : "";
   const importance = report.importance ?? [];
   document.getElementById("experiments-importance").innerHTML = importance.length
     ? (() => {

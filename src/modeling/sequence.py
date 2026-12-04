@@ -227,25 +227,9 @@ def _fit_sequence_model(
         if kind == "lstm"
         else _Conv1dNet(len(CHANNELS), dropout)
     )
-    optimiser = torch.optim.Adam(network.parameters(), lr=LEARNING_RATE)
-    loss_fn = nn.MSELoss()
-    inputs = torch.from_numpy(scaled)
+    inputs = (torch.from_numpy(scaled),) if statics is None else (torch.from_numpy(scaled), statics)
     labels = torch.from_numpy(standardised).unsqueeze(-1)
-
-    losses: list[float] = []
-    for _ in range(EPOCHS):
-        network.train()
-        order = rng.permutation(len(inputs))
-        epoch_loss = 0.0
-        for start in range(0, len(order), BATCH_SIZE):
-            batch = order[start : start + BATCH_SIZE]
-            optimiser.zero_grad()
-            output = network(inputs[batch], statics[batch]) if statics is not None else network(inputs[batch])
-            loss = loss_fn(output, labels[batch])
-            loss.backward()
-            optimiser.step()
-            epoch_loss += float(loss.item()) * len(batch)
-        losses.append(epoch_loss / len(order))
+    losses = _train(network, inputs, labels, rng)
 
     return SequenceValueModel(
         network,
@@ -258,6 +242,106 @@ def _fit_sequence_model(
         static_mean=static_mean,
         static_std=static_std,
     )
+
+
+def _train(
+    network: nn.Module,
+    inputs: tuple[torch.Tensor, ...],
+    labels: torch.Tensor,
+    rng: np.random.Generator,
+) -> list[float]:
+    """Adam on MSE for EPOCHS epochs. `inputs` are passed to the network in order, one batch at a time."""
+    optimiser = torch.optim.Adam(network.parameters(), lr=LEARNING_RATE)
+    loss_fn = nn.MSELoss()
+    losses: list[float] = []
+    for _ in range(EPOCHS):
+        network.train()
+        order = rng.permutation(len(labels))
+        epoch_loss = 0.0
+        for start in range(0, len(order), BATCH_SIZE):
+            batch = order[start : start + BATCH_SIZE]
+            optimiser.zero_grad()
+            output = network(*(tensor[batch] for tensor in inputs))
+            loss = loss_fn(output, labels[batch])
+            loss.backward()
+            optimiser.step()
+            epoch_loss += float(loss.item()) * len(batch)
+        losses.append(epoch_loss / len(order))
+    return losses
+
+
+class _TabularNet(nn.Module):
+    """Control for S1: the same hidden width, dropout and head as the LSTM, fed the tabular features only."""
+
+    def __init__(self, features: int, dropout: float) -> None:
+        super().__init__()
+        self.hidden = nn.Linear(features, HIDDEN_UNITS)
+        self.activation = nn.ReLU()
+        self.dropout = nn.Dropout(dropout)
+        self.head = nn.Linear(HIDDEN_UNITS, 1)
+
+    def forward(self, static: torch.Tensor) -> torch.Tensor:
+        return self.head(self.dropout(self.activation(self.hidden(static))))
+
+
+class TabularValueModel:
+    """The tabular-only control. `predict(static)` takes the (n, features) matrix and returns log values."""
+
+    def __init__(
+        self,
+        network: nn.Module,
+        static_mean: np.ndarray,
+        static_std: np.ndarray,
+        target_mean: float,
+        target_std: float,
+        train_losses: list[float],
+    ) -> None:
+        self.network = network
+        self.static_mean = static_mean
+        self.static_std = static_std
+        self.target_mean = target_mean
+        self.target_std = target_std
+        self.train_losses = train_losses
+
+    def predict(self, static: Any) -> np.ndarray:
+        values = np.asarray(static, dtype=np.float32)
+        if values.ndim != 2 or values.shape[1] != len(self.static_mean):
+            raise InvalidParameterError(f"static must be shaped (n, {len(self.static_mean)}).")
+        scaled = _scale_static(values, self.static_mean, self.static_std)
+        self.network.eval()
+        with torch.no_grad():
+            output = self.network(torch.from_numpy(scaled)).squeeze(-1).numpy()
+        return output * self.target_std + self.target_mean
+
+
+def fit_tabular_value(
+    static_train: Any,
+    y_train: Any,
+    dropout: float = 0.2,
+    random_state: int = RANDOM_STATE,
+) -> TabularValueModel:
+    """Tabular-only control for S1: same features, schedule and head as the LSTM, but no appearance windows."""
+    if not 0.0 <= float(dropout) < 1.0:
+        raise InvalidParameterError("dropout must be in [0, 1).")
+    values = np.asarray(static_train, dtype=np.float32)
+    target = np.asarray(y_train, dtype=np.float32)
+    if values.ndim != 2 or len(values) != len(target):
+        raise InvalidParameterError("static_train must be (n, features) with one target per row.")
+    if len(values) == 0:
+        raise InvalidParameterError("Training needs at least one row.")
+
+    torch.manual_seed(random_state)
+    rng = np.random.default_rng(random_state)
+    static_mean = np.nanmean(values, axis=0).astype(np.float32)
+    static_std = (np.nanstd(values, axis=0) + 1e-6).astype(np.float32)
+    inputs = torch.from_numpy(_scale_static(values, static_mean, static_std))
+    target_mean = float(target.mean())
+    target_std = float(target.std() + 1e-6)
+    labels = torch.from_numpy(((target - target_mean) / target_std).astype(np.float32)).unsqueeze(-1)
+
+    network = _TabularNet(values.shape[1], dropout)
+    losses = _train(network, (inputs,), labels, rng)
+    return TabularValueModel(network, static_mean, static_std, target_mean, target_std, losses)
 
 
 def fit_lstm_value(

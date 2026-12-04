@@ -22,6 +22,7 @@ from src.modeling.sequence import (
     compare_sequence_to_tabular,
     fit_conv1d_value,
     fit_lstm_value,
+    fit_tabular_value,
     last_k_appearance_windows,
 )
 from src.modeling.value import (
@@ -54,8 +55,9 @@ def sequence_setups(
 ) -> dict[str, dict]:
     """S1 LSTM and 1D-CNN on the same player-seasons as R1, fitted on train, scored on `split`.
 
-    With `feature_columns`, also fits S1_LSTM_plus_tabular: the LSTM with the R1 features
-    appended. This is the equal-information ablation; it is not a different sequence model.
+    With `feature_columns`, also fits two controls on the same R1 features:
+    S1_LSTM_plus_tabular (the LSTM with the features appended) and S1_tabular_only (the same
+    head and schedule with no appearance windows). Comparing them shows what the windows add.
     """
     train = table[table["split"] == "train"]
     scored = table[table["split"] == split]
@@ -75,6 +77,14 @@ def sequence_setups(
             index=scored_target.index,
         )
         setups["S1_LSTM_plus_tabular"] = regression_metrics(
+            table.loc[scored_target.index, "next_value_eur"], predicted
+        )
+        control = fit_tabular_value(train_static, train_target.to_numpy())
+        predicted = pd.Series(
+            np.clip(np.expm1(control.predict(scored_static)), 0, None),
+            index=scored_target.index,
+        )
+        setups["S1_tabular_only"] = regression_metrics(
             table.loc[scored_target.index, "next_value_eur"], predicted
         )
     return setups
@@ -126,6 +136,16 @@ def build_experiment_report(
         params["S1_plus_tabular_vs_R1"] = compare_sequence_to_tabular(
             results["S1_LSTM_plus_tabular"], results["R1"]
         )["winner"]
+        if "S1_tabular_only" in results:
+            # compare_sequence_to_tabular labels its second argument "R1"; here it is the control.
+            verdict = compare_sequence_to_tabular(
+                results["S1_LSTM_plus_tabular"], results["S1_tabular_only"]
+            )["winner"]
+            params["S1_plus_tabular_vs_tabular_only"] = {
+                "S1": "S1_LSTM_plus_tabular",
+                "R1": "S1_tabular_only",
+                "tie": "tie",
+            }[verdict]
 
     # Piece 3: importance on validation, then the scorecard ridge on the top fields
     importance = permutation_importance_table(r1, val[feature_columns], val["log_next_value"])
