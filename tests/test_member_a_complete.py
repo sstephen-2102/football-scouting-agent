@@ -212,7 +212,15 @@ def test_forecast_export_http_and_streamlit(monkeypatch, tmp_path):
         forecast, "_verify_raw_snapshot", lambda: {"synthetic": "test-only"}
     )
     monkeypatch.setattr(forecast, "load_appearances", pd.DataFrame)
-    monkeypatch.setattr(forecast, "load_games", pd.DataFrame)
+    # Fixtures on every other week, so the fixture-week MAPE path is exercised.
+    fixture_dates = dates[::2]
+    games = pd.DataFrame(
+        {
+            "competition_id": "GB1",
+            "date": fixture_dates.strftime("%Y-%m-%d"),
+        }
+    )
+    monkeypatch.setattr(forecast, "load_games", lambda: games)
     monkeypatch.setattr(
         forecast, "build_weekly_goals_series", lambda appearances, games: values
     )
@@ -221,6 +229,9 @@ def test_forecast_export_http_and_streamlit(monkeypatch, tmp_path):
     assert budget["evaluation_train_end"] == "2023-06-25"
     assert budget["test_end"] == "2025-06-29"
     assert budget["selection_window"] == "2023/24 validation only"
+    assert budget["headline_metric"] == "mae_goals_per_week"
+    assert budget["unstable"] is True
+    assert budget["test_mae"] >= 0
     table = pd.read_csv(tmp_path / "forecast/series.csv")
     assert table["split"].eq("future").sum() == 52
     for name in ("stl_decompose", "classical_decompose", "forecast_comparison"):
@@ -269,8 +280,34 @@ def test_cluster_export_http_and_streamlit(seasons, tmp_path, monkeypatch):
     assert payload.status_code == 200
     assert len(payload.json()["profiles"]) == manifest["k"]
     assert client.get("/v1/archetypes/figure").status_code == 200
+    assert payload.json()["comparison_figure_url"] == "/v1/archetypes/comparison-figure"
+    assert client.get("/v1/archetypes/comparison-figure").status_code == 200
     assert client.get("/v1/forecast").status_code == 503
     lab = AppTest.from_string("from app.pages.archetypes import render\nrender()")
     lab.run(timeout=30)
     assert not lab.exception
     assert len(lab.dataframe) >= 2
+
+
+def test_fixture_week_helpers():
+    weeks = pd.date_range("2024-01-07", periods=4, freq="W-SUN")
+    games = pd.DataFrame(
+        {
+            "competition_id": ["GB1", "ES1", "MLS"],
+            "date": [weeks[0], weeks[1], weeks[2]],
+        }
+    )
+    flags = forecast.fixture_week_flags(games, weeks)
+    # MLS is not a Big-5 competition, so week 3 has no Big-5 fixture.
+    assert flags.tolist() == [True, True, False, False]
+
+    y_true = pd.Series([10.0, 0.0, 20.0, 0.0], index=weeks)
+    y_pred = pd.Series([12.0, 5.0, 15.0, 5.0], index=weeks)
+    # Only the two fixture weeks count: |10-12|/10 and |0-5|/max(0,1).
+    value = forecast.fixture_week_mape(y_true, y_pred, flags)
+    expected = np.mean([abs(10 - 12) / 10, abs(0 - 5) / 1])
+    assert value == pytest.approx(expected)
+
+    no_fixtures = pd.Series(False, index=weeks)
+    with pytest.raises(DataValidationError):
+        forecast.fixture_week_mape(y_true, y_pred, no_fixtures)
