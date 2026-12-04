@@ -355,7 +355,7 @@ Sum of `pred_value` for assigned players (unfilled slots contribute 0). This is 
 Dict with both qualities, node counts, `informed_minus_uninformed` quality, `nodes_ratio`. Save `outputs/figures/search_nodes_vs_quality.png` (two points or a small bar chart). Graph (Q2).
 
 **`export_best_xi(club_id=None, season=None, shortlist_player_ids=None)`**  
-If ids omitted, take top 30 test-split players by `p_undervalued` (or `pred_value`) from scores. Run BFS and A*. Write `outputs/search/best_xi.json` with both results plus `club_id`, `season`. Return that path.
+If ids omitted, take top 30 validation-split players by `p_undervalued` (or `pred_value`) from scores (`SHORTLIST_SPLIT = "val"`; the test split is opened once, in the final run). Run BFS and A*. Write `outputs/search/best_xi.json` with both results plus `club_id`, `season`. Return that path.
 
 Toy for Week 2: 30 players, 11 slots, cap 500 expansions — must run in tests without the Kaggle file.
 
@@ -398,7 +398,7 @@ Sort by `pred_value` descending. Take a player if they fit remaining budget and 
 `quality_gap = mip.quality - greedy.quality`, both spends, both id lists. Graph (Q5): `outputs/figures/mip_vs_greedy.png`. Negative gaps stay in scope.
 
 **`export_squad(club_id=None, season=None, budget_eur=None)`**  
-If `budget_eur` is None, read `outputs/forecast/budget.json` (`budget_eur` if `unstable` is false, else default `80_000_000`). Shortlist = top 40 test players by `pred_value`. Write `outputs/optimize/squad.csv` (one row per selected player: `player_id, slot_or_group, pred_value, cost, source=mip|greedy`) and `outputs/optimize/allocation_manifest.json`.
+If `budget_eur` is None, read `outputs/forecast/budget.json` (`budget_eur` if `unstable` is false, else default `80_000_000`). Shortlist = per-group quotas (`SHORTLIST_PER_GROUP`) of validation players by `pred_value`. Write `outputs/optimize/squad.csv` (one row per selected player: `player_id, slot_or_group, pred_value, cost, source=mip|greedy`) and `outputs/optimize/allocation_manifest.json`.
 
 ### 4.4 Policy — `src/policy/bid.py`
 
