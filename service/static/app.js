@@ -250,15 +250,16 @@ async function renderExperiments() {
       : "These numbers are on the test split (final run)."
   )}</p></div>`;
   const columns = ["Model", "MAE (€M)", "RMSE (€M)", "Spearman", "n", "PR AUC", "ROC AUC", "Brier"];
+  const fixed = (value) => (value === null || value === undefined ? "-" : Number(value).toFixed(3));
   const rows = report.comparison.map((row) => [
     row.model,
     millions(row.mae_eur, 2),
     millions(row.rmse_eur, 2),
-    Number(row.spearman).toFixed(3),
+    fixed(row.spearman),
     row.n ?? "-",
-    row.pr_auc === undefined ? "-" : Number(row.pr_auc).toFixed(3),
-    row.roc_auc === undefined ? "-" : Number(row.roc_auc).toFixed(3),
-    row.brier === undefined ? "-" : Number(row.brier).toFixed(3),
+    fixed(row.pr_auc),
+    fixed(row.roc_auc),
+    fixed(row.brier),
   ]);
   const table = tableHtml(columns, rows);
   document.getElementById("experiments-table").innerHTML =
