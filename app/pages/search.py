@@ -56,7 +56,7 @@ def render() -> None:
         club_id = st.number_input("Club ID", min_value=1, value=11, step=1)
         season = st.number_input("Season start year", min_value=2018, value=2024, step=1)
         raw = st.text_area(
-            "Shortlist player IDs (comma-separated, 11–40; leave blank for default test shortlist)",
+            "Shortlist player IDs (comma-separated, 11–40; leave blank for the default validation shortlist)",
             "",
         )
         if st.button("Search XI"):

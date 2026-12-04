@@ -21,7 +21,7 @@ from src.common.scored_players import (
 )
 from src.policy.bid import _decode_key, _encode_key, _load_q_table, decide_bid
 
-# (sub_position, pred_value) for the 2024 test pool; one GK, four DEF, four MID, five FWD.
+# (sub_position, pred_value) for one scored pool, written once as validation (2023) and once as test (2024); one GK, four DEF, four MID, five FWD.
 TEST_PLAYERS = [
     ("Goalkeeper", 9.0),
     ("Right-Back", 6.0),
@@ -119,15 +119,25 @@ def test_loader_names_the_missing_upstream_artifact(tmp_path) -> None:
 
 
 def test_best_xi_fills_eleven_and_reports_both_searches(workspace) -> None:
-    path = src.search.xi.export_best_xi(club_id=11, season=2024)
+    path = src.search.xi.export_best_xi(club_id=11, season=2023)
     payload = json.loads(path.read_text())
-    assert payload["shortlist_source"].endswith("test_by_pred_value")
+    assert payload["shortlist_source"].endswith("val_by_pred_value")
     assert len(payload["shortlist_player_ids"]) == len(TEST_PLAYERS)
     assert len(payload["uninformed"]["xi"]) == 11
     assert len(payload["informed"]["xi"]) == 11
     assert payload["informed"]["quality"] >= payload["uninformed"]["quality"] - 1e-9
     assert payload["comparison"]["uninformed_algorithm"] == "bfs"
     assert payload["comparison"]["nodes_ratio"] is not None
+
+
+def test_shortlists_default_to_validation_not_test(workspace) -> None:
+    from src.common.config import SHORTLIST_SPLIT
+
+    assert SHORTLIST_SPLIT == "val"
+    default = src.optimize.squad.squad_candidates(root=workspace)
+    assert set(default["player_id"]) == {2000 + i for i in range(len(TEST_PLAYERS))}
+    explicit = src.optimize.squad.squad_candidates(root=workspace, split="test")
+    assert set(explicit["player_id"]) == {1000 + i for i in range(len(TEST_PLAYERS))}
 
 
 def test_best_xi_rejects_ids_without_scores(workspace) -> None:
@@ -249,7 +259,7 @@ def test_search_route_rejects_unknown_player_ids(workspace) -> None:
 def test_squad_route_uses_posted_budget_and_leaves_artifact_alone(workspace) -> None:
     response = client.post(
         "/v1/squad/allocate",
-        json={"club_id": 7, "season": 2024, "budget_eur": 1_000 * MILLION},
+        json={"club_id": 7, "season": 2023, "budget_eur": 1_000 * MILLION},
     )
     assert response.status_code == 200
     body = response.json()
