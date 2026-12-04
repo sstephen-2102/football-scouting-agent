@@ -10,7 +10,7 @@ import streamlit as st
 
 from app.components.results import artifact_gate, show_warnings
 from src.artifacts import artifact_path
-from src.common.config import PROJECT_ROOT
+from src.common.config import PROJECT_ROOT, VAL_SEASONS
 from src.common.exceptions import InvalidParameterError, NotBuiltError
 from src.optimize.squad import run_squad
 
@@ -65,7 +65,12 @@ def render() -> None:
 
     with st.expander("Re-run allocation (shows a new result; the saved squad is not changed)"):
         club_id = st.number_input("Club ID", min_value=1, value=11, step=1)
-        season = st.number_input("Season start year", min_value=2018, value=2024, step=1)
+        season = st.number_input(
+            "Season start year (validation season by default)",
+            min_value=2018,
+            value=int(VAL_SEASONS[0]),
+            step=1,
+        )
         budget = st.number_input(
             "Budget EUR", min_value=1.0, value=default_budget, step=5_000_000.0
         )

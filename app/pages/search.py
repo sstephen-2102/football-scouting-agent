@@ -9,7 +9,7 @@ import streamlit as st
 
 from app.components.results import artifact_gate, show_warnings
 from src.artifacts import artifact_path
-from src.common.config import PROJECT_ROOT
+from src.common.config import PROJECT_ROOT, VAL_SEASONS
 from src.common.exceptions import InvalidParameterError, NotBuiltError
 from src.search.xi import export_best_xi
 
@@ -54,7 +54,12 @@ def render() -> None:
 
     with st.expander("Re-run search with custom shortlist"):
         club_id = st.number_input("Club ID", min_value=1, value=11, step=1)
-        season = st.number_input("Season start year", min_value=2018, value=2024, step=1)
+        season = st.number_input(
+            "Season start year (validation season by default)",
+            min_value=2018,
+            value=int(VAL_SEASONS[0]),
+            step=1,
+        )
         raw = st.text_area(
             "Shortlist player IDs (comma-separated, 11–40; leave blank for the default validation shortlist)",
             "",

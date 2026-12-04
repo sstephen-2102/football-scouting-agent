@@ -18,6 +18,7 @@ from src.common.exceptions import InvalidParameterError
 from src.common.scored_players import (
     SHORTLIST_PER_GROUP,
     load_scored_players,
+    require_players,
     top_per_group,
     with_ask_cost,
 )
@@ -264,7 +265,7 @@ def squad_candidates(
     season: int | None = None, root: Path = OUTPUTS, split: str = SHORTLIST_SPLIT
 ) -> pd.DataFrame:
     """Shortlist (validation by default) with per-group quotas and ask cost, one row per player."""
-    pool = load_scored_players(split, season, root=root)
+    pool = require_players(load_scored_players(split, season, root=root), split, season)
     shortlist = with_ask_cost(top_per_group(pool))
     return shortlist[["player_id", "pred_value", "position", "sub_position", "cost"]]
 

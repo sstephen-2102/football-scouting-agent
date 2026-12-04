@@ -143,9 +143,9 @@
         <div id="search-status"></div>
         <form id="search-form">
           <label>Club ID <input name="club_id" type="number" value="11" required></label>
-          <label>Season start year <input name="season" type="number" value="2024" required></label>
-          <label>Shortlist player IDs (comma-separated, 11–40)
-            <textarea name="shortlist" rows="3">418560,371998,38253,88755,35747,69633,148455,8198,105470,4512,22367</textarea>
+          <label>Season start year (validation) <input name="season" type="number" value="2023" required></label>
+          <label>Shortlist player IDs (comma-separated, 11–40; default is the validation shortlist behind the saved XI)
+            <textarea name="shortlist" rows="3">342229,568177,598577,581678,368887,656681,433177,371998,743591,406040,315779,484547,193082,566723,661053,923831,357662,571604,488362,360518,810092,357565,525299,198116,912902,344069,553875,585323,627228,257474</textarea>
           </label>
           <button type="submit">Search XI</button>
         </form>
@@ -159,7 +159,7 @@
         <div id="squad-status"></div>
         <form id="squad-form">
           <label>Club ID <input name="club_id" type="number" value="11" required></label>
-          <label>Season start year <input name="season" type="number" value="2024" required></label>
+          <label>Season start year (validation) <input name="season" type="number" value="2023" required></label>
           <label>Budget EUR <input name="budget_eur" type="number" min="1" step="any" value="80000000" required></label>
           <button type="submit">Allocate squad</button>
         </form>

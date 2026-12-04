@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.common.config import OUTPUTS
+from src.common.config import OUTPUTS, TEST_SEASONS, TRAIN_SEASONS, VAL_SEASONS
 from src.common.exceptions import InvalidParameterError
 
 SPLITS = ("train", "val", "test", "descriptive")
@@ -20,6 +20,19 @@ SPLIT_RELATIVE = Path("splits") / "player_season_split.parquet"
 # Per-group shortlist quotas. Top-N by pred_value alone picks no goalkeepers and
 # one defender on the 2024 test split, so every slot group gets its own quota.
 SHORTLIST_PER_GROUP = {"GK": 3, "DEF": 10, "MID": 10, "FWD": 10}
+
+_SPLIT_SEASONS = {"train": TRAIN_SEASONS, "val": VAL_SEASONS, "test": TEST_SEASONS}
+
+
+def require_players(pool: pd.DataFrame, split: str, season: int | None) -> pd.DataFrame:
+    """Return the pool, or raise a clear error when no player-seasons match the split and season."""
+    if pool.empty:
+        covered = list(_SPLIT_SEASONS.get(split, ()))
+        raise InvalidParameterError(
+            f"No scored players in the {split} split for season {season}. "
+            f"The {split} split covers season(s) {covered}."
+        )
+    return pool
 
 
 def load_scored_players(

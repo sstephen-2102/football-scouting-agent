@@ -60,7 +60,7 @@ def _write_workspace(root, test_players=TEST_PLAYERS, *, with_val: bool = True) 
         rows.append({"player_id": pid, "season": 2024, "split": "test", "pred_value": pred * MILLION, "p_undervalued": 0.1 + 0.2 * (index % 5)})
         split_rows.append({"player_id": pid, "season": 2024, "position": SUB_TO_POSITION[sub], "sub_position": sub, "prev_value_eur": pred * 0.9 * MILLION, "next_value_eur": pred * 1.1 * MILLION, "split": "test"})
     if with_val:
-        for index, (sub, pred) in enumerate(TEST_PLAYERS):
+        for index, (sub, pred) in enumerate(test_players):
             pid = 2000 + index
             rows.append({"player_id": pid, "season": 2023, "split": "val", "pred_value": pred * MILLION, "p_undervalued": 0.1 + 0.2 * (index % 5)})
             split_rows.append({"player_id": pid, "season": 2023, "position": SUB_TO_POSITION[sub], "sub_position": sub, "prev_value_eur": pred * 0.9 * MILLION, "next_value_eur": (pred * 1.2 + index % 3) * MILLION, "split": "val"})
@@ -162,7 +162,7 @@ def test_squad_mip_meets_position_minima_under_a_large_budget(workspace) -> None
 def test_squad_is_infeasible_without_a_goalkeeper(tmp_path, monkeypatch) -> None:
     for module in (src.search.xi, src.optimize.squad, src.policy.bid, src.artifacts):
         monkeypatch.setattr(module, "OUTPUTS", tmp_path)
-    _write_workspace(tmp_path, test_players=[p for p in TEST_PLAYERS if p[0] != "Goalkeeper"], with_val=False)
+    _write_workspace(tmp_path, test_players=[p for p in TEST_PLAYERS if p[0] != "Goalkeeper"])
     csv = src.optimize.squad.export_squad(budget_eur=1_000 * MILLION)
     manifest = json.loads((csv.parent / "allocation_manifest.json").read_text())
     assert manifest["mip"]["status"] == "infeasible"
@@ -381,3 +381,47 @@ def test_split_check_compares_val_and_test_without_touching_figures(workspace) -
     assert (frame["astar_quality"] >= frame["bfs_quality"]).all()
     assert (frame["mip_quality"] >= frame["greedy_quality"] - 1e-6).all()
     assert not (workspace / "figures").exists()  # the check must not overwrite comparison figures
+
+
+def test_wrong_season_for_the_shortlist_split_is_a_clear_error(workspace) -> None:
+    # The default shortlist is validation (2023), so a test season has no rows to draw from.
+    with pytest.raises(InvalidParameterError, match="validation|val split|covers season"):
+        src.optimize.squad.run_squad(season=2024, budget_eur=1_000 * MILLION)
+    with pytest.raises(InvalidParameterError, match="covers season"):
+        src.search.xi.export_best_xi(season=2024)
+    response = client.post(
+        "/v1/squad/allocate",
+        json={"club_id": 7, "season": 2024, "budget_eur": 1_000 * MILLION},
+    )
+    assert response.status_code == 422
+    assert "2023" in response.json()["detail"]
+
+
+def test_lab_form_defaults_match_the_validation_season() -> None:
+    import re
+
+    from src.common.config import VAL_SEASONS
+
+    page = client.get("/").text
+    for form in ("search-form", "squad-form"):
+        block = page.split(f'id="{form}"', 1)[1].split("</form>", 1)[0]
+        season = re.search(r'name="season"[^>]*value="(\d+)"', block)
+        assert season and int(season.group(1)) == VAL_SEASONS[0], form
+    shortlist = re.search(r'<textarea name="shortlist"[^>]*>([^<]*)</textarea>', page)
+    ids = [int(item) for item in shortlist.group(1).split(",")]
+    assert 11 <= len(ids) <= 40 and len(set(ids)) == len(ids)
+
+
+def test_search_form_default_ids_exist_for_the_default_season() -> None:
+    import re
+
+    from src.artifacts import artifact_path
+    from src.common.config import OUTPUTS, VAL_SEASONS
+    from src.common.scored_players import load_scored_players
+
+    if not (artifact_path("scores").is_file() and (OUTPUTS / "splits/player_season_split.parquet").is_file()):
+        pytest.skip("scores export not present")
+    shortlist = re.search(r'<textarea name="shortlist"[^>]*>([^<]*)</textarea>', client.get("/").text)
+    ids = {int(item) for item in shortlist.group(1).split(",")}
+    pool = load_scored_players(None, VAL_SEASONS[0], root=OUTPUTS)
+    assert ids <= set(pool["player_id"].astype(int)), sorted(ids - set(pool["player_id"].astype(int)))

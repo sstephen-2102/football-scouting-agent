@@ -18,7 +18,7 @@ import pandas as pd
 
 from src.common.config import OUTPUTS, RANDOM_STATE, SHORTLIST_SPLIT, XI_SLOTS, repo_relative
 from src.common.exceptions import InvalidParameterError
-from src.common.scored_players import load_scored_players, top_per_slot
+from src.common.scored_players import load_scored_players, require_players, top_per_slot
 from src.search.positions import player_legal_for_slot
 
 
@@ -400,7 +400,7 @@ def _xi_inputs(
     `split` only matters for the default shortlist (validation by default; see `SHORTLIST_SPLIT`).
     """
     if shortlist_player_ids is None:
-        pool = load_scored_players(split, season, root=OUTPUTS)
+        pool = require_players(load_scored_players(split, season, root=OUTPUTS), split, season)
         ranked = top_per_slot(pool)
         ids = [int(pid) for pid in ranked["player_id"]]
         source = f"per_slot_{split}_by_pred_value"
