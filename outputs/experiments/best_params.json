@@ -13,6 +13,7 @@
   "S1_vs_R1": "R1",
   "S1_plus_tabular_vs_R1": "R1",
   "S1_plus_tabular_vs_tabular_only": "S1_tabular_only",
+  "S1_tabular_only_vs_R1": "tie",
   "scorecard_features": [
     "age",
     "minutes",
@@ -33,5 +34,26 @@
     "learning_rate": 0.1,
     "max_iter": 200
   },
-  "undervalued_threshold": 1.2
+  "undervalued_threshold": 1.2,
+  "sequence_seed_sweep": {
+    "split": "test",
+    "seeds": [
+      0,
+      1,
+      2,
+      42,
+      123
+    ],
+    "n_seeds": 5,
+    "S1_LSTM_plus_tabular_spearman_mean": 0.6761861593798647,
+    "S1_LSTM_plus_tabular_spearman_std": 0.004011608298549207,
+    "S1_tabular_only_spearman_mean": 0.7019334570495663,
+    "S1_tabular_only_spearman_std": 0.0018900949716253443,
+    "spearman_gap_mean": -0.025747297669701498,
+    "spearman_gap_std": 0.0034575791539953656,
+    "control_wins": 5,
+    "lstm_wins": 0,
+    "ties": 0,
+    "control_matches_or_beats_lstm": 5
+  }
 }

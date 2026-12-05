@@ -272,7 +272,7 @@ async function renderExperiments() {
       : "Sequence vs tabular: tie on Spearman.";
   document.getElementById("experiments-verdict").textContent = verdict ? verdictText : "";
   document.getElementById("experiments-caveat").textContent = verdict
-    ? "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). R1 also uses the last known value and season aggregates, so this is not an equal-information test."
+    ? "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). R1 uses season aggregates only (not the last known value; that ablation is R1_plus_last_value), so this is not an equal-information test."
     : "";
   const ablation = report.params?.S1_plus_tabular_vs_R1;
   document.getElementById("experiments-ablation").textContent = ablation
@@ -280,7 +280,15 @@ async function renderExperiments() {
     : "";
   const windowCheck = report.params?.S1_plus_tabular_vs_tabular_only;
   document.getElementById("experiments-control").textContent = windowCheck
-    ? `Window check: the same network with no appearance windows (tabular-only control). Winner on Spearman: ${windowCheck}. If the control matches or beats the LSTM, the windows add nothing on this split.`
+    ? `Window check: the same network with no appearance windows (tabular-only control), compared with S1_LSTM_plus_tabular. Winner on Spearman: ${windowCheck}. If the control matches or beats the LSTM, the windows add nothing on this split.`
+    : "";
+  const tabularVsR1 = report.params?.S1_tabular_only_vs_R1;
+  document.getElementById("experiments-tabular-vs-r1").textContent = tabularVsR1
+    ? `Tabular-only vs R1: Winner on Spearman: ${tabularVsR1} (gaps below 0.001 count as a tie).`
+    : "";
+  const sweep = report.params?.sequence_seed_sweep;
+  document.getElementById("experiments-seed-sweep").textContent = sweep
+    ? `Window-check seed sweep (${sweep.split}, ${sweep.n_seeds} seeds): tabular-only Spearman ${Number(sweep.S1_tabular_only_spearman_mean).toFixed(3)}±${Number(sweep.S1_tabular_only_spearman_std).toFixed(3)}; LSTM+tabular ${Number(sweep.S1_LSTM_plus_tabular_spearman_mean).toFixed(3)}±${Number(sweep.S1_LSTM_plus_tabular_spearman_std).toFixed(3)}. Control matched or beat the LSTM in ${sweep.control_matches_or_beats_lstm}/${sweep.n_seeds} seeds (control wins ${sweep.control_wins}, ties ${sweep.ties}, LSTM wins ${sweep.lstm_wins}). Validation is primary; the same seeds on test are confirmation. The table above is still the single seed-42 run.`
     : "";
   const importance = report.importance ?? [];
   document.getElementById("experiments-importance").innerHTML = importance.length

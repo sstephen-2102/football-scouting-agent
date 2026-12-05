@@ -24,7 +24,7 @@ Recording: [recording URL]
 Abstract
 :::
 
-We built a football scouting agent on the Transfermarkt Football Data snapshot frozen on 6 July 2026. The agent describes players, estimates what their statistics justify, and then acts under a budget: it searches for a starting eleven, allocates money with integer programming, and learns when to bid. All choices were made on the 2023/24 validation season, and the 2024/25 test season was opened once for the final run. Nine k-means archetypes were weakly separated (silhouette 0.158) but differed in median later value from €2.0M to €15.0M. Holt-Winters forecast weekly Big-5 goals with a test MAE of 34.3 goals per week, against 55.9 for non-seasonal ARIMA. Gradient boosting on season statistics reached a Spearman correlation of .699 with next value, but carrying the last valuation forward reached .975. An LSTM over the last ten appearances added nothing: a tabular control with the same head matched it (.700 versus .673). A\* completed an eleven where breadth-first search (BFS) stalled at eight slots, the integer program filled a legal squad where a greedy purchase bought four players, and a greedy undervaluation rule beat learned bid policies in three of four positions. The strongest finding is negative: Transfermarkt values are sticky, so match statistics add little beyond the last valuation.
+We built a football scouting agent on the Transfermarkt Football Data snapshot frozen on 6 July 2026. The agent describes players, estimates what their statistics justify, and then acts under a budget: it searches for a starting eleven, allocates money with integer programming, and learns when to bid. Hyperparameters and shortlists were chosen on the 2023/24 validation season. The value models opened the 2024/25 test season once for their final report; search and the squad program use the validation shortlist, with the test shortlist as a confirmation check; the bid policy trains on validation and is evaluated on test. Nine k-means archetypes were weakly separated (silhouette 0.158) but differed in median later value from €2.0M to €15.0M. Holt-Winters forecast weekly Big-5 goals with a test MAE of 34.3 goals per week, against 55.9 for non-seasonal ARIMA. Gradient boosting on season statistics reached a Spearman correlation of .699 with next value, but carrying the last valuation forward reached .975. An LSTM over the last ten appearances added nothing: a tabular control with the same head beat it (.700 versus .673). A\* completed an eleven where breadth-first search (BFS) stalled at eight slots, the integer program filled a legal squad where a greedy purchase bought four players, and a greedy undervaluation rule beat learned bid policies in three of four positions. The strongest finding is negative: Transfermarkt values are sticky, so match statistics add little beyond the last valuation.
 
 *Keywords:* intelligent agents, clustering, time series, gradient boosting, LSTM, A\* search, integer programming, reinforcement learning
 
@@ -71,7 +71,7 @@ Leakage control shaped the design. We never read the snapshot value column of th
 |---|---|---|---|
 | Train | 2018 to 2022 | 9,858 | Fit models |
 | Validation | 2023 | 1,806 | Choose k, hyperparameters, shortlists |
-| Test | 2024 | 1,943 | Opened once for the final report |
+| Test | 2024 | 1,943 | Value models: opened once. Search/squad: confirmation. Policy: evaluation |
 | Descriptive | 2025 (incomplete) | 2,054 | Description only |
 
 *Note.* A season *Y* means *Y*/(*Y* + 1).
@@ -139,7 +139,7 @@ We also mapped the forecast to an illustrative €80M-anchored budget (€82.2M)
 
 The value models answer what a player's statistics justify. All use season aggregates and one-hot position, plus the last valuation where stated. We tuned only on validation and opened the test split once.
 
-We compared four setups. Persistence carries the last valuation forward as the prediction and sets the bar. R0 is ridge regression (Hoerl & Kennard, 1970) on log value, and R1 is gradient boosting (Friedman, 2001) with depth, learning rate, and iterations chosen on validation (depth 3, learning rate 0.1, 200 iterations). R1 plus last value adds the last valuation as a feature. We report MAE, RMSE, and Spearman correlation, not accuracy, and we do not report R² alone.
+We compared five setups. Persistence carries the last valuation forward as the prediction and sets the bar. R0 is ridge regression (Hoerl & Kennard, 1970) on log value, and R1 is gradient boosting (Friedman, 2001) with depth, learning rate, and iterations chosen on validation (depth 3, learning rate 0.1, 200 iterations). R1 plus last value adds the last valuation as a feature. We report MAE, RMSE, and Spearman correlation, not accuracy, and we do not report R² alone.
 
 **Table 5**
 
@@ -183,7 +183,7 @@ R1 sees season statistics and the windows do not, so S1 against R1 is not a fair
 | S1 LSTM + tabular | .628 | 9.20 | .673 | 9.01 |
 | Tabular-only control | .664 | 8.82 | .700 | 8.60 |
 
-The windows alone reach about .38, far below R1. With the tabular features added, the LSTM still trails the control without windows (.673 versus .700 on test; .628 versus .664 on validation), so the windows add nothing here. We report this negative result as is. Appearance windows measure recent minutes and output, which season totals already summarise.
+The windows alone reach about .38, far below R1. With the tabular features added, the LSTM still trails the control without windows (.673 versus .700 on the seed-42 test row; .628 versus .664 on validation), so the windows add nothing here. Over five fixed seeds on validation, the tabular-only control beat the LSTM with tabular features on Spearman in all five runs (control .664 ± .001; LSTM+tabular .627 ± .002; mean gap −.037). The same seeds on test confirm the pattern (control wins 5/5; .702 ± .002 versus .676 ± .004). The tabular-only control also ties R1 on Spearman (.700 versus .699; gaps below 0.001 count as a tie). We report this negative result as is. Appearance windows measure recent minutes and output, which season totals already summarise.
 
 # Undervalued Classifier
 
@@ -227,7 +227,7 @@ A\* completes an eleven; BFS spends the same budget on shallow partial assignmen
 
 ![](outputs/figures/xi_cap_sensitivity.png){width=5.8in}
 
-**Validation-first protocol.** We build the search and the squad on the validation shortlist, as the plan specifies, and keep the test split for one confirmation. Choosing them on test would spend that single look on a design decision. The two shortlists pick different players (4 of 30 eleven players and 7 of 33 squad players overlap), so the choice matters.
+**Validation-first protocol.** We build the search and the squad on the validation shortlist, as the plan specifies. The test shortlist is a confirmation check only. The value models already opened the test split once for their final report, so search and squad do not choose their shortlist there. The two shortlists pick different players (4 of 30 eleven players and 7 of 33 squad players overlap), so the choice matters.
 
 # Simplex and Integer Programming
 
@@ -355,9 +355,9 @@ Winters, P. R. (1960). Forecasting sales by exponentially weighted moving averag
 
 **Arunava Banerjee** defined the agent (PEAS and the ten environment dimensions) and built the data-quality checks, the archetype clustering (k selection, three algorithms, profiles), and the weekly goals forecast (decomposition, Holt-Winters and ARIMA, validation-based model choice, fixture-week MAPE). He also built the archetype and forecast routes and pages.
 
-**Binish Hamdani** built the player-season value models (persistence, ridge, gradient boosting, the last-value ablation, the scorecard), the metric contract, permutation importance, the undervalued classifier and its frozen threshold, and the LSTM, 1D-CNN, and tabular-only control. He also built the score route and the Experiment Board, and the one-time test-split run.
+**Binish Hamdani** built the player-season value models (persistence, R0 ridge, R1 gradient boosting, the last-value ablation, and the scorecard), the metric contract, permutation importance, the undervalued classifier and its frozen threshold, the comparison table and report export, the test-split protection, and the LSTM, 1D-CNN, and tabular-only control.
 
-**Sanjay Varghese Stephen** built the shared scored-player loader, the XI state graph with BFS and A\* and the expansion-cap sweep, the hand Simplex, the squad integer program with the greedy baseline and the budget sweep, and the bid MDP with ε-greedy, UCB, Q-learning, and `decide_bid`. He also built the search, squad, policy, Simplex, and sensitivity routes and pages in both interfaces, reviewed the undervalued classifier to align the label direction with the bid reward, and wrote the README integration.
+**Sanjay Varghese Stephen** built the shared scored-player loader, the XI state graph with BFS and A\* and the expansion-cap sweep, the hand Simplex, the squad integer program with the greedy baseline and the budget sweep, and the bid MDP with ε-greedy, UCB, Q-learning, and `decide_bid`. He also built the score route and the Experiment Board, the search, squad, policy, Simplex, and sensitivity routes and pages in both interfaces, reviewed the undervalued classifier to align the label direction with the bid reward, and wrote the README integration.
 
 # Appendix B: Reproducing the Results
 
@@ -377,3 +377,7 @@ python -m src.pipeline sensitivity     # cap and budget sweeps
 ```
 
 The Streamlit and FastAPI interfaces only read these artefacts; they never train a model. The test suite uses synthetic frames and does not need the Kaggle files. Software: Python, scikit-learn (Pedregosa et al., 2011), statsmodels (Seabold & Perktold, 2010), PyTorch (Paszke et al., 2019), PuLP (Mitchell & O'Sullivan, n.d.), Streamlit and FastAPI (Streamlit, n.d.; FastAPI, n.d.).
+
+# Appendix C: AI Disclosure
+
+The team used Cursor, OpenAI Codex, and Anthropic Claude to assist with writing code, drafting documentation, and editing the report. Every model choice, result, and claim was checked by the authors against the repository and the exported artefacts, and the authors take responsibility for the final work.

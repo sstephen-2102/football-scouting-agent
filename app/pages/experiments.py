@@ -73,7 +73,8 @@ def render() -> None:
             st.write("**Sequence vs tabular:** tie on Spearman.")
         st.caption(
             "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). "
-            "R1 also uses the last known value and season aggregates, so this is not an equal-information test."
+            "R1 uses season aggregates only (not the last known value; that ablation is R1_plus_last_value), "
+            "so this is not an equal-information test."
         )
 
     ablation = report["params"].get("S1_plus_tabular_vs_R1")
@@ -89,11 +90,37 @@ def render() -> None:
     window_check = report["params"].get("S1_plus_tabular_vs_tabular_only")
     if window_check is not None:
         st.write(
-            "**Window check:** the same network with no appearance windows (tabular-only control). "
-            f"Winner on Spearman: **{window_check}**."
+            "**Window check:** the same network with no appearance windows (tabular-only control), "
+            f"compared with S1_LSTM_plus_tabular. Winner on Spearman: **{window_check}**."
         )
         st.caption(
             "If the control matches or beats the LSTM with the features, the windows add nothing on this split."
+        )
+
+    tabular_vs_r1 = report["params"].get("S1_tabular_only_vs_R1")
+    if tabular_vs_r1 is not None:
+        st.write(
+            "**Tabular-only vs R1:** same season features, no appearance windows. "
+            f"Winner on Spearman: **{tabular_vs_r1}** "
+            "(gaps below 0.001 count as a tie)."
+        )
+
+    seed_sweep = report["params"].get("sequence_seed_sweep")
+    if seed_sweep:
+        st.write(
+            f"**Window-check seed sweep ({seed_sweep['split']}, {seed_sweep['n_seeds']} seeds):** "
+            f"tabular-only Spearman "
+            f"{seed_sweep['S1_tabular_only_spearman_mean']:.3f}±{seed_sweep['S1_tabular_only_spearman_std']:.3f}; "
+            f"LSTM+tabular "
+            f"{seed_sweep['S1_LSTM_plus_tabular_spearman_mean']:.3f}±{seed_sweep['S1_LSTM_plus_tabular_spearman_std']:.3f}. "
+            f"Control matched or beat the LSTM in "
+            f"{seed_sweep['control_matches_or_beats_lstm']}/{seed_sweep['n_seeds']} seeds "
+            f"(control wins {seed_sweep['control_wins']}, ties {seed_sweep['ties']}, "
+            f"LSTM wins {seed_sweep['lstm_wins']})."
+        )
+        st.caption(
+            "Seeds are fixed in advance. Validation is the primary claim; the same seeds on test "
+            "are a confirmation only. The comparison table above is still the single seed-42 run."
         )
 
     scorecard = report["params"].get("scorecard_features")

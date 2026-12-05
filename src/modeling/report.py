@@ -11,7 +11,7 @@ import pandas as pd
 from matplotlib.figure import Figure
 from sklearn.metrics import precision_recall_curve, roc_curve
 
-from src.common.config import OUTPUTS
+from src.common.config import OUTPUTS, RANDOM_STATE, SEQUENCE_SEEDS
 from src.common.exceptions import InvalidParameterError
 from src.modeling.importance import (
     permutation_importance_table,
@@ -52,6 +52,7 @@ def sequence_setups(
     table: pd.DataFrame,
     split: str,
     feature_columns: list[str] | None = None,
+    random_state: int = RANDOM_STATE,
 ) -> dict[str, dict]:
     """S1 LSTM and 1D-CNN on the same player-seasons as R1, fitted on train, scored on `split`.
 
@@ -65,13 +66,18 @@ def sequence_setups(
     scored_windows, scored_target = last_k_appearance_windows(appearances, scored)
     setups: dict[str, dict] = {}
     for name, fit in (("S1_LSTM", fit_lstm_value), ("S1_Conv1D", fit_conv1d_value)):
-        model = fit(train_windows, train_target.to_numpy())
+        model = fit(train_windows, train_target.to_numpy(), random_state=random_state)
         predicted = pd.Series(np.clip(np.expm1(model.predict(scored_windows)), 0, None), index=scored_target.index)
         setups[name] = regression_metrics(table.loc[scored_target.index, "next_value_eur"], predicted)
     if feature_columns:
         train_static = table.loc[train_target.index, feature_columns].to_numpy(dtype=np.float32)
         scored_static = table.loc[scored_target.index, feature_columns].to_numpy(dtype=np.float32)
-        model = fit_lstm_value(train_windows, train_target.to_numpy(), static_train=train_static)
+        model = fit_lstm_value(
+            train_windows,
+            train_target.to_numpy(),
+            static_train=train_static,
+            random_state=random_state,
+        )
         predicted = pd.Series(
             np.clip(np.expm1(model.predict(scored_windows, static=scored_static)), 0, None),
             index=scored_target.index,
@@ -79,7 +85,7 @@ def sequence_setups(
         setups["S1_LSTM_plus_tabular"] = regression_metrics(
             table.loc[scored_target.index, "next_value_eur"], predicted
         )
-        control = fit_tabular_value(train_static, train_target.to_numpy())
+        control = fit_tabular_value(train_static, train_target.to_numpy(), random_state=random_state)
         predicted = pd.Series(
             np.clip(np.expm1(control.predict(scored_static)), 0, None),
             index=scored_target.index,
@@ -88,6 +94,92 @@ def sequence_setups(
             table.loc[scored_target.index, "next_value_eur"], predicted
         )
     return setups
+
+
+def run_sequence_seed_sweep(
+    appearances: pd.DataFrame,
+    table: pd.DataFrame,
+    feature_columns: list[str],
+    split: str,
+    seeds: tuple[int, ...] | None = None,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fit the window-check nets on each seed; return per-seed rows and a summary for the board.
+
+    Primary claim is made on validation. The same seeds on test are a confirmation only.
+    Windows are built once; only the network init and shuffle change with the seed.
+    """
+    if seeds is None:
+        seeds = SEQUENCE_SEEDS
+    if not seeds:
+        raise InvalidParameterError("Give at least one seed for the sequence sweep.")
+    train = table[table["split"] == "train"]
+    scored = table[table["split"] == split]
+    train_windows, train_target = last_k_appearance_windows(appearances, train)
+    scored_windows, scored_target = last_k_appearance_windows(appearances, scored)
+    train_static = table.loc[train_target.index, feature_columns].to_numpy(dtype=np.float32)
+    scored_static = table.loc[scored_target.index, feature_columns].to_numpy(dtype=np.float32)
+    y_true = table.loc[scored_target.index, "next_value_eur"]
+
+    rows: list[dict[str, Any]] = []
+    for seed in seeds:
+        lstm = fit_lstm_value(
+            train_windows,
+            train_target.to_numpy(),
+            static_train=train_static,
+            random_state=int(seed),
+        )
+        lstm_pred = pd.Series(
+            np.clip(np.expm1(lstm.predict(scored_windows, static=scored_static)), 0, None),
+            index=scored_target.index,
+        )
+        lstm_metrics = regression_metrics(y_true, lstm_pred)
+
+        control = fit_tabular_value(train_static, train_target.to_numpy(), random_state=int(seed))
+        control_pred = pd.Series(
+            np.clip(np.expm1(control.predict(scored_static)), 0, None),
+            index=scored_target.index,
+        )
+        control_metrics = regression_metrics(y_true, control_pred)
+
+        window = compare_sequence_to_tabular(lstm_metrics, control_metrics)
+        window_winner = {
+            "S1": "S1_LSTM_plus_tabular",
+            "R1": "S1_tabular_only",
+            "tie": "tie",
+        }[window["winner"]]
+        rows.append(
+            {
+                "seed": int(seed),
+                "split": split,
+                "S1_LSTM_plus_tabular_spearman": lstm_metrics["spearman"],
+                "S1_LSTM_plus_tabular_mae_eur": lstm_metrics["mae_eur"],
+                "S1_tabular_only_spearman": control_metrics["spearman"],
+                "S1_tabular_only_mae_eur": control_metrics["mae_eur"],
+                "spearman_gap_lstm_minus_control": window["spearman_gap"],
+                "window_check_winner": window_winner,
+            }
+        )
+
+    frame = pd.DataFrame(rows)
+    control_wins = int((frame["window_check_winner"] == "S1_tabular_only").sum())
+    lstm_wins = int((frame["window_check_winner"] == "S1_LSTM_plus_tabular").sum())
+    ties = int((frame["window_check_winner"] == "tie").sum())
+    summary = {
+        "split": split,
+        "seeds": [int(seed) for seed in seeds],
+        "n_seeds": len(seeds),
+        "S1_LSTM_plus_tabular_spearman_mean": float(frame["S1_LSTM_plus_tabular_spearman"].mean()),
+        "S1_LSTM_plus_tabular_spearman_std": float(frame["S1_LSTM_plus_tabular_spearman"].std(ddof=0)),
+        "S1_tabular_only_spearman_mean": float(frame["S1_tabular_only_spearman"].mean()),
+        "S1_tabular_only_spearman_std": float(frame["S1_tabular_only_spearman"].std(ddof=0)),
+        "spearman_gap_mean": float(frame["spearman_gap_lstm_minus_control"].mean()),
+        "spearman_gap_std": float(frame["spearman_gap_lstm_minus_control"].std(ddof=0)),
+        "control_wins": control_wins,
+        "lstm_wins": lstm_wins,
+        "ties": ties,
+        "control_matches_or_beats_lstm": control_wins + ties,
+    }
+    return frame, summary
 
 
 def build_experiment_report(
@@ -146,6 +238,17 @@ def build_experiment_report(
                 "R1": "S1_tabular_only",
                 "tie": "tie",
             }[verdict]
+            # Tabular-only vs R1: same head and features as a network, no windows.
+            params["S1_tabular_only_vs_R1"] = compare_sequence_to_tabular(
+                results["S1_tabular_only"], results["R1"]
+            )["winner"]
+
+    seed_frame: pd.DataFrame | None = None
+    if appearances is not None and feature_columns:
+        seed_frame, seed_summary = run_sequence_seed_sweep(
+            appearances, table, feature_columns, split
+        )
+        params["sequence_seed_sweep"] = seed_summary
 
     # Piece 3: importance on validation, then the scorecard ridge on the top fields
     importance = permutation_importance_table(r1, val[feature_columns], val["log_next_value"])
@@ -167,13 +270,16 @@ def build_experiment_report(
         curves[name] = (labelled["undervalued"].to_numpy(), probability)
     params["undervalued_threshold"] = threshold
 
-    return {
+    report: dict[str, Any] = {
         "comparison": compare_value_models(results),
         "params": params,
         "importance": importance,
         "curves": curves,
         "split": split,
     }
+    if seed_frame is not None:
+        report["sequence_seed_sweep"] = seed_frame
+    return report
 
 
 def plot_r0_vs_r1(comparison: pd.DataFrame, split: str, path: Path) -> Path:
@@ -238,4 +344,10 @@ def write_experiment_report(
         report["comparison"], report["split"], figures_dir / f"r0_vs_r1{suffix}.png"
     )
     figure_two = plot_pr_roc(report["curves"], report["split"], figures_dir / f"pr_roc{suffix}.png")
-    return [comparison_path, params_path, importance_path, figure_one, figure_two]
+    written = [comparison_path, params_path, importance_path, figure_one, figure_two]
+    seed_frame = report.get("sequence_seed_sweep")
+    if isinstance(seed_frame, pd.DataFrame):
+        seed_path = experiments_dir / f"sequence_seed_sweep{suffix}.csv"
+        seed_frame.to_csv(seed_path, index=False)
+        written.append(seed_path)
+    return written

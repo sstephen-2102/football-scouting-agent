@@ -6,31 +6,50 @@
     "max_iter": 200
   },
   "R1_plus_last_value": {
-    "max_depth": 3,
+    "max_depth": 2,
     "learning_rate": 0.05,
     "max_iter": 100
   },
-  "S1_vs_R1": "R1",
+  "S1_vs_R1": "S1",
   "S1_plus_tabular_vs_R1": "R1",
-  "S1_plus_tabular_vs_tabular_only": "S1_tabular_only",
+  "S1_plus_tabular_vs_tabular_only": "S1_LSTM_plus_tabular",
+  "S1_tabular_only_vs_R1": "R1",
+  "sequence_seed_sweep": {
+    "split": "val",
+    "seeds": [
+      0,
+      1
+    ],
+    "n_seeds": 2,
+    "S1_LSTM_plus_tabular_spearman_mean": -0.017130144605116804,
+    "S1_LSTM_plus_tabular_spearman_std": 0.14549499443826475,
+    "S1_tabular_only_spearman_mean": 0.017352614015572858,
+    "S1_tabular_only_spearman_std": 0.023359288097886538,
+    "spearman_gap_mean": -0.03448275862068967,
+    "spearman_gap_std": 0.12213570634037821,
+    "control_wins": 1,
+    "lstm_wins": 1,
+    "ties": 0,
+    "control_matches_or_beats_lstm": 1
+  },
   "scorecard_features": [
-    "age",
-    "minutes",
-    "goals_per90",
-    "assists_per90",
-    "n_appearances",
     "height_in_cm",
+    "age",
+    "pos_Midfield",
+    "goals_per90",
     "pos_Attack",
-    "yellow_per90"
+    "pos_Goalkeeper",
+    "pos_Missing",
+    "pos_Defender"
   ],
   "C1_stats_only": {
     "max_depth": 3,
     "learning_rate": 0.1,
-    "max_iter": 200
+    "max_iter": 100
   },
   "C1_stats_plus_last_value": {
     "max_depth": 3,
-    "learning_rate": 0.1,
+    "learning_rate": 0.05,
     "max_iter": 200
   },
   "undervalued_threshold": 1.2
