@@ -90,11 +90,19 @@ def render() -> None:
     window_check = report["params"].get("S1_plus_tabular_vs_tabular_only")
     if window_check is not None:
         st.write(
-            "**Window check:** the same network with no appearance windows (tabular-only control). "
-            f"Winner on Spearman: **{window_check}**."
+            "**Window check:** the same network with no appearance windows (tabular-only control), "
+            f"compared with S1_LSTM_plus_tabular. Winner on Spearman: **{window_check}**."
         )
         st.caption(
             "If the control matches or beats the LSTM with the features, the windows add nothing on this split."
+        )
+
+    tabular_vs_r1 = report["params"].get("S1_tabular_only_vs_R1")
+    if tabular_vs_r1 is not None:
+        st.write(
+            "**Tabular-only vs R1:** same season features, no appearance windows. "
+            f"Winner on Spearman: **{tabular_vs_r1}** "
+            "(gaps below 0.001 count as a tie)."
         )
 
     scorecard = report["params"].get("scorecard_features")

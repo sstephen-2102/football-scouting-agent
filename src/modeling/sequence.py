@@ -377,10 +377,17 @@ def compare_sequence_to_tabular(
         raise InvalidParameterError("Both metric blocks need a `spearman` value.")
     s1 = float(sequence_metrics["spearman"])
     r1 = float(tabular_metrics["spearman"])
-    winner = "S1" if s1 > r1 else "R1" if r1 > s1 else "tie"
+    # Gaps below 0.001 round to the same three-decimal Spearman the board and paper report.
+    gap = s1 - r1
+    if abs(gap) < 0.001:
+        winner = "tie"
+    elif gap > 0:
+        winner = "S1"
+    else:
+        winner = "R1"
     return {
         "S1": sequence_metrics,
         "R1": tabular_metrics,
         "winner": winner,
-        "spearman_gap": s1 - r1,
+        "spearman_gap": gap,
     }

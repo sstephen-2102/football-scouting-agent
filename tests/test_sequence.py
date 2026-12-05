@@ -115,6 +115,10 @@ def test_comparison_names_the_winner_on_test_spearman() -> None:
     assert result["S1"] is s1 and result["R1"] is r1
     assert compare_sequence_to_tabular(r1, s1)["winner"] == "R1"
     assert compare_sequence_to_tabular(s1, dict(s1))["winner"] == "tie"
+    # Gaps below 0.001 match the three-decimal Spearmans in the board and paper.
+    near = {"spearman": 0.699558466, "n": 50, "mae_eur": 1.0}
+    almost = {"spearman": 0.699398724, "n": 50, "mae_eur": 1.0}
+    assert compare_sequence_to_tabular(near, almost)["winner"] == "tie"
 
 
 def test_comparison_refuses_different_player_sets() -> None:

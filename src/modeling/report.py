@@ -146,6 +146,10 @@ def build_experiment_report(
                 "R1": "S1_tabular_only",
                 "tie": "tie",
             }[verdict]
+            # Tabular-only vs R1: same head and features as a network, no windows.
+            params["S1_tabular_only_vs_R1"] = compare_sequence_to_tabular(
+                results["S1_tabular_only"], results["R1"]
+            )["winner"]
 
     # Piece 3: importance on validation, then the scorecard ridge on the top fields
     importance = permutation_importance_table(r1, val[feature_columns], val["log_next_value"])

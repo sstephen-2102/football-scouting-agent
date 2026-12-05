@@ -13,6 +13,7 @@
   "S1_vs_R1": "R1",
   "S1_plus_tabular_vs_R1": "R1",
   "S1_plus_tabular_vs_tabular_only": "S1_tabular_only",
+  "S1_tabular_only_vs_R1": "tie",
   "scorecard_features": [
     "age",
     "minutes",

@@ -280,7 +280,11 @@ async function renderExperiments() {
     : "";
   const windowCheck = report.params?.S1_plus_tabular_vs_tabular_only;
   document.getElementById("experiments-control").textContent = windowCheck
-    ? `Window check: the same network with no appearance windows (tabular-only control). Winner on Spearman: ${windowCheck}. If the control matches or beats the LSTM, the windows add nothing on this split.`
+    ? `Window check: the same network with no appearance windows (tabular-only control), compared with S1_LSTM_plus_tabular. Winner on Spearman: ${windowCheck}. If the control matches or beats the LSTM, the windows add nothing on this split.`
+    : "";
+  const tabularVsR1 = report.params?.S1_tabular_only_vs_R1;
+  document.getElementById("experiments-tabular-vs-r1").textContent = tabularVsR1
+    ? `Tabular-only vs R1: Winner on Spearman: ${tabularVsR1} (gaps below 0.001 count as a tie).`
     : "";
   const importance = report.importance ?? [];
   document.getElementById("experiments-importance").innerHTML = importance.length
