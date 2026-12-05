@@ -377,3 +377,7 @@ python -m src.pipeline sensitivity     # cap and budget sweeps
 ```
 
 The Streamlit and FastAPI interfaces only read these artefacts; they never train a model. The test suite uses synthetic frames and does not need the Kaggle files. Software: Python, scikit-learn (Pedregosa et al., 2011), statsmodels (Seabold & Perktold, 2010), PyTorch (Paszke et al., 2019), PuLP (Mitchell & O'Sullivan, n.d.), Streamlit and FastAPI (Streamlit, n.d.; FastAPI, n.d.).
+
+# Appendix C: AI Disclosure
+
+The team used Cursor, OpenAI Codex, and Anthropic Claude to assist with writing code, drafting documentation, and editing the report. Every model choice, result, and claim was checked by the authors against the repository and the exported artefacts, and the authors take responsibility for the final work.
