@@ -24,7 +24,7 @@ Recording: [recording URL]
 Abstract
 :::
 
-We built a football scouting agent on the Transfermarkt Football Data snapshot frozen on 6 July 2026. The agent describes players, estimates what their statistics justify, and then acts under a budget: it searches for a starting eleven, allocates money with integer programming, and learns when to bid. All choices were made on the 2023/24 validation season, and the 2024/25 test season was opened once for the final run. Nine k-means archetypes were weakly separated (silhouette 0.158) but differed in median later value from €2.0M to €15.0M. Holt-Winters forecast weekly Big-5 goals with a test MAE of 34.3 goals per week, against 55.9 for non-seasonal ARIMA. Gradient boosting on season statistics reached a Spearman correlation of .699 with next value, but carrying the last valuation forward reached .975. An LSTM over the last ten appearances added nothing: a tabular control with the same head matched it (.700 versus .673). A\* completed an eleven where breadth-first search (BFS) stalled at eight slots, the integer program filled a legal squad where a greedy purchase bought four players, and a greedy undervaluation rule beat learned bid policies in three of four positions. The strongest finding is negative: Transfermarkt values are sticky, so match statistics add little beyond the last valuation.
+We built a football scouting agent on the Transfermarkt Football Data snapshot frozen on 6 July 2026. The agent describes players, estimates what their statistics justify, and then acts under a budget: it searches for a starting eleven, allocates money with integer programming, and learns when to bid. Hyperparameters and shortlists were chosen on the 2023/24 validation season. The value models opened the 2024/25 test season once for their final report; search and the squad program use the validation shortlist, with the test shortlist as a confirmation check; the bid policy trains on validation and is evaluated on test. Nine k-means archetypes were weakly separated (silhouette 0.158) but differed in median later value from €2.0M to €15.0M. Holt-Winters forecast weekly Big-5 goals with a test MAE of 34.3 goals per week, against 55.9 for non-seasonal ARIMA. Gradient boosting on season statistics reached a Spearman correlation of .699 with next value, but carrying the last valuation forward reached .975. An LSTM over the last ten appearances added nothing: a tabular control with the same head matched it (.700 versus .673). A\* completed an eleven where breadth-first search (BFS) stalled at eight slots, the integer program filled a legal squad where a greedy purchase bought four players, and a greedy undervaluation rule beat learned bid policies in three of four positions. The strongest finding is negative: Transfermarkt values are sticky, so match statistics add little beyond the last valuation.
 
 *Keywords:* intelligent agents, clustering, time series, gradient boosting, LSTM, A\* search, integer programming, reinforcement learning
 
@@ -71,7 +71,7 @@ Leakage control shaped the design. We never read the snapshot value column of th
 |---|---|---|---|
 | Train | 2018 to 2022 | 9,858 | Fit models |
 | Validation | 2023 | 1,806 | Choose k, hyperparameters, shortlists |
-| Test | 2024 | 1,943 | Opened once for the final report |
+| Test | 2024 | 1,943 | Value models: opened once. Search/squad: confirmation. Policy: evaluation |
 | Descriptive | 2025 (incomplete) | 2,054 | Description only |
 
 *Note.* A season *Y* means *Y*/(*Y* + 1).
@@ -227,7 +227,7 @@ A\* completes an eleven; BFS spends the same budget on shallow partial assignmen
 
 ![](outputs/figures/xi_cap_sensitivity.png){width=5.8in}
 
-**Validation-first protocol.** We build the search and the squad on the validation shortlist, as the plan specifies, and keep the test split for one confirmation. Choosing them on test would spend that single look on a design decision. The two shortlists pick different players (4 of 30 eleven players and 7 of 33 squad players overlap), so the choice matters.
+**Validation-first protocol.** We build the search and the squad on the validation shortlist, as the plan specifies. The test shortlist is a confirmation check only. The value models already opened the test split once for their final report, so search and squad do not choose their shortlist there. The two shortlists pick different players (4 of 30 eleven players and 7 of 33 squad players overlap), so the choice matters.
 
 # Simplex and Integer Programming
 

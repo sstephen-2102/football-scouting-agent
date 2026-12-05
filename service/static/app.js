@@ -272,7 +272,7 @@ async function renderExperiments() {
       : "Sequence vs tabular: tie on Spearman.";
   document.getElementById("experiments-verdict").textContent = verdict ? verdictText : "";
   document.getElementById("experiments-caveat").textContent = verdict
-    ? "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). R1 also uses the last known value and season aggregates, so this is not an equal-information test."
+    ? "S1 sees only appearance channels (minutes, goals, assists, cards over the last 10 games). R1 uses season aggregates only (not the last known value; that ablation is R1_plus_last_value), so this is not an equal-information test."
     : "";
   const ablation = report.params?.S1_plus_tabular_vs_R1;
   document.getElementById("experiments-ablation").textContent = ablation
