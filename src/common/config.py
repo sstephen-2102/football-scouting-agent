@@ -80,6 +80,8 @@ APPEARANCE_SEQUENCE_FEATURES = (
     "red_cards",
 )
 SEQUENCE_WINDOW = 10
+# Seeds for the S1 window-check sweep (validation primary; same seeds on test as confirmation).
+SEQUENCE_SEEDS = (0, 1, 2, 42, 123)
 
 KAGGLE_TABLES = (
     "appearances",

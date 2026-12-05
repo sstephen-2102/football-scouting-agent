@@ -1,0 +1,3 @@
+seed,split,S1_LSTM_plus_tabular_spearman,S1_LSTM_plus_tabular_mae_eur,S1_tabular_only_spearman,S1_tabular_only_mae_eur,spearman_gap_lstm_minus_control,window_check_winner
+0,val,-0.16262513904338155,10981065.809250632,-0.006006674082313682,10897354.067519868,-0.15661846496106788,S1_tabular_only
+1,val,0.12836484983314794,10788880.316996872,0.040711902113459396,10243110.877426632,0.08765294771968854,S1_LSTM_plus_tabular

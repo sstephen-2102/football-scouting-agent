@@ -111,9 +111,11 @@ def _toy_appearances(table: pd.DataFrame, seed: int = 5) -> pd.DataFrame:
 
 
 def test_report_adds_s1_rows_on_the_same_players_when_appearances_are_given(monkeypatch) -> None:
+    import src.modeling.report as report_mod
     import src.modeling.sequence as sequence
 
     monkeypatch.setattr(sequence, "EPOCHS", 3)  # the wiring is under test, not the fit
+    monkeypatch.setattr(report_mod, "SEQUENCE_SEEDS", (0, 1))
     table = _toy_experiment_table()
     report = build_experiment_report(table, ridge_feature_columns(), "val", appearances=_toy_appearances(table))
     comparison = report["comparison"]
@@ -123,7 +125,31 @@ def test_report_adds_s1_rows_on_the_same_players_when_appearances_are_given(monk
     assert report["params"]["S1_vs_R1"] in {"S1", "R1", "tie"}
     assert report["params"]["S1_plus_tabular_vs_R1"] in {"S1", "R1", "tie"}
     assert report["params"]["S1_plus_tabular_vs_tabular_only"] in {"S1_LSTM_plus_tabular", "S1_tabular_only", "tie"}
+    sweep = report["params"]["sequence_seed_sweep"]
+    assert sweep["n_seeds"] == 2 and sweep["split"] == "val"
+    assert set(report["sequence_seed_sweep"]["seed"]) == {0, 1}
+    paths = write_experiment_report(report)
+    assert any(path.name == "sequence_seed_sweep_val.csv" for path in paths)
 
 
 def test_report_without_appearances_has_no_s1_rows(report: dict) -> None:
     assert not any(name.startswith("S1") for name in report["comparison"].index)
+
+
+def test_sequence_seed_sweep_runs_each_seed(monkeypatch) -> None:
+    import src.modeling.report as report_mod
+    import src.modeling.sequence as sequence
+
+    monkeypatch.setattr(sequence, "EPOCHS", 2)
+    table = _toy_experiment_table()
+    frame, summary = report_mod.run_sequence_seed_sweep(
+        _toy_appearances(table),
+        table,
+        ridge_feature_columns(),
+        "val",
+        seeds=(0, 42),
+    )
+    assert list(frame["seed"]) == [0, 42]
+    assert summary["n_seeds"] == 2
+    assert summary["control_matches_or_beats_lstm"] == summary["control_wins"] + summary["ties"]
+    assert summary["lstm_wins"] + summary["control_wins"] + summary["ties"] == 2

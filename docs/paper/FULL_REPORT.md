@@ -183,7 +183,7 @@ R1 sees season statistics and the windows do not, so S1 against R1 is not a fair
 | S1 LSTM + tabular | .628 | 9.20 | .673 | 9.01 |
 | Tabular-only control | .664 | 8.82 | .700 | 8.60 |
 
-The windows alone reach about .38, far below R1. With the tabular features added, the LSTM still trails the control without windows (.673 versus .700 on test; .628 versus .664 on validation), so the windows add nothing here. The tabular-only control also ties R1 on Spearman (.700 versus .699; gaps below 0.001 count as a tie). We report this negative result as is. Appearance windows measure recent minutes and output, which season totals already summarise.
+The windows alone reach about .38, far below R1. With the tabular features added, the LSTM still trails the control without windows (.673 versus .700 on the seed-42 test row; .628 versus .664 on validation), so the windows add nothing here. Over five fixed seeds on validation, the tabular-only control beat the LSTM with tabular features on Spearman in all five runs (control .664 ± .001; LSTM+tabular .627 ± .002; mean gap −.037). The same seeds on test confirm the pattern (control wins 5/5; .702 ± .002 versus .676 ± .004). The tabular-only control also ties R1 on Spearman (.700 versus .699; gaps below 0.001 count as a tie). We report this negative result as is. Appearance windows measure recent minutes and output, which season totals already summarise.
 
 # Undervalued Classifier
 

@@ -117,7 +117,7 @@ python -m src.pipeline score-test     # ONE-TIME final run on the test split (te
 The sequence experiment compares S1 (LSTM with appearance windows) against two controls:
 
 - **S1 + tabular vs R1** (equal-information check): the same LSTM with the R1 features added.
-- **S1 + tabular vs tabular-only** (window check): the same network with no appearance windows. If the control matches or beats the LSTM, the windows add nothing on that split.
+- **S1 + tabular vs tabular-only** (window check): the same network with no appearance windows. If the control matches or beats the LSTM, the windows add nothing on that split. A five-seed sweep (`sequence_seed_sweep*.csv`) reports mean ± std; validation is primary and the same seeds on test are confirmation only.
 ## Member A pipeline (archetypes, forecast)
 
 ```text

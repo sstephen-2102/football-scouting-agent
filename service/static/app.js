@@ -286,6 +286,10 @@ async function renderExperiments() {
   document.getElementById("experiments-tabular-vs-r1").textContent = tabularVsR1
     ? `Tabular-only vs R1: Winner on Spearman: ${tabularVsR1} (gaps below 0.001 count as a tie).`
     : "";
+  const sweep = report.params?.sequence_seed_sweep;
+  document.getElementById("experiments-seed-sweep").textContent = sweep
+    ? `Window-check seed sweep (${sweep.split}, ${sweep.n_seeds} seeds): tabular-only Spearman ${Number(sweep.S1_tabular_only_spearman_mean).toFixed(3)}±${Number(sweep.S1_tabular_only_spearman_std).toFixed(3)}; LSTM+tabular ${Number(sweep.S1_LSTM_plus_tabular_spearman_mean).toFixed(3)}±${Number(sweep.S1_LSTM_plus_tabular_spearman_std).toFixed(3)}. Control matched or beat the LSTM in ${sweep.control_matches_or_beats_lstm}/${sweep.n_seeds} seeds (control wins ${sweep.control_wins}, ties ${sweep.ties}, LSTM wins ${sweep.lstm_wins}). Validation is primary; the same seeds on test are confirmation. The table above is still the single seed-42 run.`
+    : "";
   const importance = report.importance ?? [];
   document.getElementById("experiments-importance").innerHTML = importance.length
     ? (() => {

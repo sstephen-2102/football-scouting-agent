@@ -105,6 +105,24 @@ def render() -> None:
             "(gaps below 0.001 count as a tie)."
         )
 
+    seed_sweep = report["params"].get("sequence_seed_sweep")
+    if seed_sweep:
+        st.write(
+            f"**Window-check seed sweep ({seed_sweep['split']}, {seed_sweep['n_seeds']} seeds):** "
+            f"tabular-only Spearman "
+            f"{seed_sweep['S1_tabular_only_spearman_mean']:.3f}±{seed_sweep['S1_tabular_only_spearman_std']:.3f}; "
+            f"LSTM+tabular "
+            f"{seed_sweep['S1_LSTM_plus_tabular_spearman_mean']:.3f}±{seed_sweep['S1_LSTM_plus_tabular_spearman_std']:.3f}. "
+            f"Control matched or beat the LSTM in "
+            f"{seed_sweep['control_matches_or_beats_lstm']}/{seed_sweep['n_seeds']} seeds "
+            f"(control wins {seed_sweep['control_wins']}, ties {seed_sweep['ties']}, "
+            f"LSTM wins {seed_sweep['lstm_wins']})."
+        )
+        st.caption(
+            "Seeds are fixed in advance. Validation is the primary claim; the same seeds on test "
+            "are a confirmation only. The comparison table above is still the single seed-42 run."
+        )
+
     scorecard = report["params"].get("scorecard_features")
     if scorecard:
         st.write("**Scorecard fields (from permutation importance):** " + ", ".join(scorecard))
