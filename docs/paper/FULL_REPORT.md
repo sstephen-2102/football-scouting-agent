@@ -355,9 +355,9 @@ Winters, P. R. (1960). Forecasting sales by exponentially weighted moving averag
 
 **Arunava Banerjee** defined the agent (PEAS and the ten environment dimensions) and built the data-quality checks, the archetype clustering (k selection, three algorithms, profiles), and the weekly goals forecast (decomposition, Holt-Winters and ARIMA, validation-based model choice, fixture-week MAPE). He also built the archetype and forecast routes and pages.
 
-**Binish Hamdani** built the player-season value models (persistence, ridge, gradient boosting, the last-value ablation, the scorecard), the metric contract, permutation importance, the undervalued classifier and its frozen threshold, and the LSTM, 1D-CNN, and tabular-only control. He also built the score route and the Experiment Board, and the one-time test-split run.
+**Binish Hamdani** built the player-season value models (persistence, R0 ridge, R1 gradient boosting, the last-value ablation, and the scorecard), the metric contract, permutation importance, the undervalued classifier and its frozen threshold, the comparison table and report export, the test-split protection, and the LSTM, 1D-CNN, and tabular-only control.
 
-**Sanjay Varghese Stephen** built the shared scored-player loader, the XI state graph with BFS and A\* and the expansion-cap sweep, the hand Simplex, the squad integer program with the greedy baseline and the budget sweep, and the bid MDP with ε-greedy, UCB, Q-learning, and `decide_bid`. He also built the search, squad, policy, Simplex, and sensitivity routes and pages in both interfaces, reviewed the undervalued classifier to align the label direction with the bid reward, and wrote the README integration.
+**Sanjay Varghese Stephen** built the shared scored-player loader, the XI state graph with BFS and A\* and the expansion-cap sweep, the hand Simplex, the squad integer program with the greedy baseline and the budget sweep, and the bid MDP with ε-greedy, UCB, Q-learning, and `decide_bid`. He also built the score route and the Experiment Board, the search, squad, policy, Simplex, and sensitivity routes and pages in both interfaces, reviewed the undervalued classifier to align the label direction with the bid reward, and wrote the README integration.
 
 # Appendix B: Reproducing the Results
 
