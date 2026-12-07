@@ -33,8 +33,9 @@ def render() -> None:
         right.metric("Test MAPE, fixture weeks", f"{budget['mape']:.1%}")
         if budget["unstable"]:
             st.warning(
-                "Forecast marked unstable by policy: the goals-to-budget mapping is illustrative, "
-                "so Squad Builder takes a user-supplied transfer budget. The forecast itself remains an educational result."
+                "Forecast stability checks failed. The forecast fails the all-week stability check "
+                "because percentage errors become very large in weeks with few or zero goals, "
+                "so the squad optimiser uses a separate budget."
             )
         else:
             st.info(

@@ -362,7 +362,7 @@ async function renderForecast() {
       <div class="metric"><div class="label">Test MAPE, fixture weeks</div><div class="value">${pct(f.mape)}</div></div>
       <div class="metric"><div class="label">Implied budget (illustrative)</div><div class="value">${f.budget_eur === undefined ? "-" : `€${millions(f.budget_eur, 1)}M`}</div></div>
     </div>
-    <p>${escapeHtml(f.unstable ? "Unstable by policy: Squad Builder uses your budget, not the forecast." : "Forecast budget in use.")}</p>
+    <p>${escapeHtml(f.unstable ? "Forecast stability checks failed. The forecast fails the all-week stability check because percentage errors become very large in weeks with few or zero goals, so the squad optimiser uses a separate budget." : "Forecast budget in use.")}</p>
     <p class="lede">Model chosen on 2023/24 validation MAE (${num(f.val_mae)} goals per week). Test window 2024/25 is for confirmation.</p>`;
   const columns = ["Model", "Val MAE", "Test MAE", "Test RMSE", "Val MAPE (fixture weeks)", "Test MAPE (fixture weeks)"];
   const rows = (f.comparison ?? []).map((row) => [
